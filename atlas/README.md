@@ -1,14 +1,14 @@
 # record-index: how it works
 
-Mapped at 2026-11-11 from commit 99efde1 by Atlas 1.26.0.
+Mapped at 2026-12-05 from commit 22d6fa8 by Atlas 1.28.0.
 
 ## What this is
 
 6 parts, mostly Python (26 files), CSS (2), TypeScript (2), Astro (1) and JavaScript (1). Work enters through 4 doors; the busiest is CI, which reaches 2 parts. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
 
-## What changed since 2026-09-30 (2c20d4b)
+## What changed since 2026-11-11 (99efde1)
 
-Nothing structural changed since 2026-09-30; 3 files changed content.
+Nothing structural changed since 2026-11-11; 2 files changed content.
 
 ## What comes in
 
@@ -63,7 +63,7 @@ Nothing in this repository writes to a tracked place this map can see.
 
 ## Hand-authored
 
-People write .github/, docs/, the repository root and site/. Nothing in this repository writes to them.
+People write .github/, the repository root and site/. Nothing in this repository writes to them. The data in docs/ is written by no code this map names.
 
 ## Where to start
 
