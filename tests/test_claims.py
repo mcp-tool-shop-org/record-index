@@ -16,7 +16,6 @@ import os
 
 import pytest
 
-import record_index
 from record_index import claims as C
 from record_index.conventions import Conventions
 from record_index.parse import Record

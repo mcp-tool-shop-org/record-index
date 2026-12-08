@@ -50,6 +50,25 @@
       "cohesionDropped": false,
       "confidence": "low",
       "highWater": null,
+      "name": "fuzz",
+      "qualifyingSourceCommits": 0,
+      "rebaseline": null
+    },
+    {
+      "breakage": {
+        "coChangesOnly": [],
+        "collapsed": false,
+        "confidence": "low",
+        "importsAndCoChanges": [],
+        "importsOnly": [
+          "fuzz",
+          "tests"
+        ]
+      },
+      "cohesion": null,
+      "cohesionDropped": false,
+      "confidence": "low",
+      "highWater": null,
       "name": "record_index",
       "qualifyingSourceCommits": 1,
       "rebaseline": null
@@ -107,8 +126,8 @@
     "definition": "commits is how many commits in the window touch the file, including merges and commits dropped from coupling. lines is added plus deleted in those commits.",
     "files": [
       {
-        "commits": 9,
-        "lines": 283,
+        "commits": 10,
+        "lines": 285,
         "path": ".github/workflows/ci.yml"
       },
       {
@@ -120,6 +139,11 @@
         "commits": 2,
         "lines": 50,
         "path": ".github/workflows/release.yml"
+      },
+      {
+        "commits": 1,
+        "lines": 57,
+        "path": ".github/workflows/scorecard.yml"
       },
       {
         "commits": 2,
@@ -182,8 +206,8 @@
         "path": "SECURITY.md"
       },
       {
-        "commits": 4,
-        "lines": 149,
+        "commits": 5,
+        "lines": 157,
         "path": "atlas/README.md"
       },
       {
@@ -192,18 +216,18 @@
         "path": "atlas/boundaries.yaml"
       },
       {
-        "commits": 4,
-        "lines": 411,
+        "commits": 5,
+        "lines": 429,
         "path": "atlas/page.json"
       },
       {
-        "commits": 4,
-        "lines": 707,
+        "commits": 5,
+        "lines": 749,
         "path": "atlas/statistics.json"
       },
       {
-        "commits": 4,
-        "lines": 2639,
+        "commits": 5,
+        "lines": 2913,
         "path": "atlas/structure.json"
       },
       {
@@ -547,9 +571,9 @@
     "level": "low",
     "reason": "fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions"
   },
-  "generatedAt": "2026-12-05T18:21:39.570Z",
+  "generatedAt": "2026-12-08T15:13:09.019Z",
   "generatedFrom": {
-    "commit": "22d6fa80acdb415ce3a8ddedbd9e979df09cd625"
+    "commit": "71298edd0db31cf7ddebe006e1ec35e78e9cdbbe"
   },
   "packageImports": {
     "filesWithLeftOutImports": 0,
@@ -561,7 +585,7 @@
   },
   "pairs": [],
   "parameters": {
-    "appliedChangesetLimit": 21.75,
+    "appliedChangesetLimit": 23.25,
     "changeset": 50,
     "changesetFraction": 0.25,
     "cohesionDrop": 0.2,
@@ -570,16 +594,16 @@
     "floor": "fallen",
     "floorHeld": false,
     "floorTrigger": "both",
-    "headDate": "2026-12-01T06:01:16-05:00",
-    "inScopeFiles": 87,
+    "headDate": "2026-12-07T09:45:02-05:00",
+    "inScopeFiles": 93,
     "pinnedStart": null,
     "priorFloor": "fallen",
-    "qualifyingCommits": 20,
+    "qualifyingCommits": 22,
     "qualifyingMinimum": 30,
     "revisions": 5,
     "shared": 10,
     "sharedFloorUsed": 3,
-    "since": "2026-06-04T11:01:16.000Z",
+    "since": "2026-06-10T14:45:02.000Z",
     "sourceExtensions": [
       ".js",
       ".mjs",

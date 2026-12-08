@@ -22,7 +22,9 @@ what it deliberately does not. Nothing has been published to PyPI as of 2026-08-
 
 ## Reporting a vulnerability
 
-Email: **64996768+mcp-tool-shop@users.noreply.github.com**
+Report vulnerabilities privately via
+[GitHub Security Advisories](https://github.com/mcp-tool-shop-org/record-index/security/advisories/new)
+or by email at **64996768+mcp-tool-shop@users.noreply.github.com**.
 
 Include:
 

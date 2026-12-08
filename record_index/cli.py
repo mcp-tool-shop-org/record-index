@@ -164,9 +164,12 @@ def main(binding, argv=None, description=None):
         return user_error("q needs a term",
                           "%s q <term> [--table T] [--limit N]" % prog_name())
     con = sqlite3.connect(args.db)
-    rows = binding.query(con, args.term, limit=args.limit * 6)
+    try:
+        rows = binding.query(con, args.term, limit=args.limit * 6)
+    finally:
+        con.close()
     n = 0
-    for f, a, disp, line, tbl, r in rows:
+    for f, a, disp, line, tbl, _r in rows:
         if args.table and tbl != args.table:
             continue
         head = "%s:%d" % (f, line)

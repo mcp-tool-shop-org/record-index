@@ -105,7 +105,15 @@ class Conventions(object):
         self.doc = doc
         self.source = source
         self._validate()
-        d = doc
+        try:
+            self._compile(doc)
+        except ConventionsError:
+            raise
+        except (re.error, TypeError, KeyError, IndexError, ValueError) as exc:
+            raise ConventionsError(
+                "invalid conventions declaration: %s" % exc) from exc
+
+    def _compile(self, d):
 
         self.name = d["repo"]["name"]
         self.db_rel = d["repo"]["db_rel"]
@@ -300,5 +308,5 @@ def load(path):
         try:
             doc = json.load(fh)
         except ValueError as exc:
-            raise ConventionsError("%s is not readable JSON: %s" % (path, exc))
+            raise ConventionsError("%s is not readable JSON: %s" % (path, exc)) from exc
     return Conventions(doc, source=path)

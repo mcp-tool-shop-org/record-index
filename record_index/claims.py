@@ -92,8 +92,10 @@ def measurements(con):
 def claims(rec, db_path):
     conv = rec.conv
     con = sqlite3.connect(db_path)
-    meas = measurements(con)
-    con.close()
+    try:
+        meas = measurements(con)
+    finally:
+        con.close()
     rows, unparseable, families_seen = [], [], {}
 
     for rel in rec.sweep_markdown():

@@ -152,6 +152,12 @@ def health(binding, db_path):
                 raise ValueError("certificate has no %r" % k)
         if doc["schema"] not in CERT_SCHEMA_ACCEPTED:
             raise ValueError("certificate schema %r" % doc["schema"])
+        if not isinstance(doc["db"], dict) or "sha256" not in doc["db"]:
+            raise ValueError("certificate db metadata is malformed")
+        if (not isinstance(doc["corpus"], dict)
+                or "id" not in doc["corpus"]
+                or not isinstance(doc["corpus"].get("manifest"), dict)):
+            raise ValueError("certificate corpus metadata is malformed")
     except (ValueError, OSError, UnicodeDecodeError) as exc:
         return {"state": "INDEX_NEVER_VERIFIED", "serving": False,
                 "why": "certificate unreadable: %s" % exc}

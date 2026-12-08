@@ -23,16 +23,18 @@ TABLES = ("rulings", "laws", "experiments", "handoffs", "artifacts",
 
 def _rows(db):
     con = sqlite3.connect(db)
-    out = {}
-    for t in TABLES:
-        cols = [r[1] for r in con.execute("PRAGMA table_info(%s)" % t)]
-        out[t] = con.execute(
-            "SELECT * FROM %s ORDER BY %s" % (t, ", ".join(cols))).fetchall()
-    out["fts"] = con.execute(
-        "SELECT title, body, tbl, key, file, anchor, locator, line, disp "
-        "FROM fts ORDER BY tbl, key, file, line").fetchall()
-    con.close()
-    return out
+    try:
+        out = {}
+        for t in TABLES:
+            cols = [r[1] for r in con.execute("PRAGMA table_info(%s)" % t)]
+            out[t] = con.execute(
+                "SELECT * FROM %s ORDER BY %s" % (t, ", ".join(cols))).fetchall()
+        out["fts"] = con.execute(
+            "SELECT title, body, tbl, key, file, anchor, locator, line, disp "
+            "FROM fts ORDER BY tbl, key, file, line").fetchall()
+        return out
+    finally:
+        con.close()
 
 
 def _dump(db):
@@ -87,15 +89,17 @@ def test_no_row_carries_a_timestamp_or_an_absolute_path(alpha_db):
     """The two things that make an otherwise deterministic build differ between
     runs and between machines."""
     con = sqlite3.connect(alpha_db)
-    for t in TABLES:
-        for row in con.execute("SELECT * FROM %s" % t):
-            for cell in row:
-                if not isinstance(cell, str):
-                    continue
-                assert not os.path.isabs(cell), "%s carries an absolute path: %r" % (t, cell)
-                assert "\\" not in cell or "outputs" not in cell, (
-                    "%s carries a backslash path: %r" % (t, cell))
-    con.close()
+    try:
+        for t in TABLES:
+            for row in con.execute("SELECT * FROM %s" % t):
+                for cell in row:
+                    if not isinstance(cell, str):
+                        continue
+                    assert not os.path.isabs(cell), "%s carries an absolute path: %r" % (t, cell)
+                    assert "\\" not in cell or "outputs" not in cell, (
+                        "%s carries a backslash path: %r" % (t, cell))
+    finally:
+        con.close()
 
 
 def test_byte_identity_holds_on_this_platform(alpha, tmp_path):

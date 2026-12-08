@@ -19,7 +19,6 @@ import sqlite3
 
 import pytest
 
-import record_index
 from record_index import index as I
 from record_index.conventions import Conventions
 from record_index.parse import Record
