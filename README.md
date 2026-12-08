@@ -13,6 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <a href="https://mcp-tool-shop-org.github.io/record-index/"><img src="https://img.shields.io/badge/landing%20page-live-2ea043" alt="Landing page"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/mcp-tool-shop-org/record-index"><img src="https://api.scorecard.dev/projects/github.com/mcp-tool-shop-org/record-index/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/17770"><img src="https://www.bestpractices.dev/projects/17770/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
 A governed SQLite+FTS5 map over a markdown decision record, so a session can **query**
