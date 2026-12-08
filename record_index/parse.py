@@ -612,48 +612,59 @@ class Record(object):
         rows = []
         for rel in self.declared_files(self.conv.profile_files,
                                        "corpora.profile_files"):
-            prof = json.loads(self.read(rel))
+            try:
+                prof = json.loads(self.read(rel))
+            except ValueError:
+                continue
+            if not isinstance(prof, dict):
+                continue
             subject = prof.get("name") or os.path.basename(rel)
             lines = self.read(rel).split("\n")
-            for key in sorted(prof.get("_still_suspended", {})):
-                note = str(prof["_still_suspended"][key])
-                rows.append(dict(
-                    subject=subject, tool="_still_suspended", key=key,
-                    value=T.one_line(note, 200), status=self._decision_status(note),
-                    ruling=None, why=T.one_line(note, 400),
-                    body=T.strip_md("%s %s" % (key, note)),
-                    file=rel, anchor="%s · _still_suspended · %s" % (subject, key),
-                    locator='"%s"' % key, line=_line_of(lines, '"%s"' % key),
-                ))
-            for tool in sorted(prof.get("tools", {})):
-                block = prof["tools"][tool]
-                for key in sorted(block):
-                    ent = block[key]
-                    if key.startswith("_"):
+            suspended = prof.get("_still_suspended")
+            if isinstance(suspended, dict):
+                for key in sorted(suspended):
+                    note = str(suspended[key])
+                    rows.append(dict(
+                        subject=subject, tool="_still_suspended", key=key,
+                        value=T.one_line(note, 200), status=self._decision_status(note),
+                        ruling=None, why=T.one_line(note, 400),
+                        body=T.strip_md("%s %s" % (key, note)),
+                        file=rel, anchor="%s · _still_suspended · %s" % (subject, key),
+                        locator='"%s"' % key, line=_line_of(lines, '"%s"' % key),
+                    ))
+            tools = prof.get("tools")
+            if isinstance(tools, dict):
+                for tool in sorted(tools):
+                    block = tools[tool]
+                    if not isinstance(block, dict):
+                        continue
+                    for key in sorted(block):
+                        ent = block[key]
+                        if key.startswith("_"):
+                            rows.append(dict(
+                                subject=subject, tool=tool, key=key,
+                                value=T.one_line(str(ent), 200), status="marker",
+                                ruling=None, why=None,
+                                body=T.strip_md("%s %s" % (key, ent)),
+                                file=rel, anchor="%s · %s · %s" % (subject, tool, key),
+                                locator='"%s"' % key, line=_line_of(lines, '"%s"' % key),
+                            ))
+                            continue
+                        if not isinstance(ent, dict) or "value" not in ent:
+                            continue
+                        why = ent.get("why", "")
                         rows.append(dict(
                             subject=subject, tool=tool, key=key,
-                            value=T.one_line(str(ent), 200), status="marker",
-                            ruling=None, why=None,
-                            body=T.strip_md("%s %s" % (key, ent)),
+                            value=T.one_line(json.dumps(ent["value"],
+                                                        ensure_ascii=False), 200),
+                            status=self._decision_status(why),
+                            ruling=ent.get("from"), why=T.one_line(why, 400),
+                            body=T.strip_md("%s %s %s %s"
+                                            % (key, ent["value"], why,
+                                               ent.get("from", ""))),
                             file=rel, anchor="%s · %s · %s" % (subject, tool, key),
                             locator='"%s"' % key, line=_line_of(lines, '"%s"' % key),
                         ))
-                        continue
-                    if not isinstance(ent, dict) or "value" not in ent:
-                        continue
-                    why = ent.get("why", "")
-                    rows.append(dict(
-                        subject=subject, tool=tool, key=key,
-                        value=T.one_line(json.dumps(ent["value"],
-                                                    ensure_ascii=False), 200),
-                        status=self._decision_status(why),
-                        ruling=ent.get("from"), why=T.one_line(why, 400),
-                        body=T.strip_md("%s %s %s %s"
-                                        % (key, ent["value"], why,
-                                           ent.get("from", ""))),
-                        file=rel, anchor="%s · %s · %s" % (subject, tool, key),
-                        locator='"%s"' % key, line=_line_of(lines, '"%s"' % key),
-                    ))
         return rows
 
     def _decision_status(self, why):
@@ -806,8 +817,8 @@ class Record(object):
                 if any(h.match(ls[i]) for h in owned_hdr):
                     owned_spans.append((i, h2[k + 1] if k + 1 < len(h2) else len(ls)))
 
-            def is_owned(line_no):
-                return any(a <= line_no < b for a, b in owned_spans)
+            def is_owned(line_no, spans=owned_spans):
+                return any(a <= line_no < b for a, b in spans)
 
             pre = T.strip_md("\n".join(ls[:heads[0][0]]))
             if len(pre.strip()) >= self.mech.MIN_PROSE_BODY:

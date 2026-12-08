@@ -39,6 +39,8 @@ to was we were what when where which who why will with would you your not no nor
 def one_line(text, limit=None):
     """Collapse to a single line. Holdings are quoted in query output."""
     limit = DEFAULT.ONE_LINE_LIMIT if limit is None else limit
+    if limit <= 0:
+        return ""
     t = re.sub(r"\s+", " ", text).strip()
     t = t.strip(" .")
     if len(t) > limit:
@@ -163,6 +165,8 @@ def artifact_pattern(extensions):
     # Concatenated, NOT %-formatted: the lookbehind contains a literal `%` (to
     # keep a shell variable prefix out of the path) and %-formatting reads it as
     # a conversion. Caught on the first build against a real record.
+    if not extensions:
+        return re.compile(r"(?!)")
     alternation = "|".join(re.escape(e) for e in extensions)
     return re.compile(
         r"(?<![\w/\\.$%-])((?:[A-Za-z0-9_][A-Za-z0-9_.\-]*[/\\])*"

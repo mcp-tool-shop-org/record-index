@@ -11,7 +11,6 @@ So `root is None` is a legal state, the refusal is deferred to the first thing
 that actually needs a document, and the fallback identity keeps the command
 surface alive until then. Everything below is about that split.
 """
-import io
 import os
 
 import pytest
