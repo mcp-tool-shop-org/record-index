@@ -295,4 +295,4 @@ def test_each_repo_has_its_own_default_and_its_own_env_var(alpha, beta):
 # ---------------------------------------------------------------------------
 
 def test_the_package_declares_a_version():
-    assert record_index.__version__ == "0.1.0"
+    assert record_index.__version__ == "0.1.1"

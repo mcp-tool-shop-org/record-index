@@ -22,7 +22,7 @@ from . import claims as _claims
 from . import index as _index
 from . import text as _text
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 CONVENTIONS_REL = "docs/index/conventions.json"
 
