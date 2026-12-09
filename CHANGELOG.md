@@ -5,6 +5,25 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-08
+
+### Security & Supply-Chain Hardening
+
+- **OpenSSF Scorecard & Best Practices hardening:** Added OpenSSF Scorecard workflow
+  (`scorecard.yml`), OpenSSF Best Practices passing badge, Dependabot configuration,
+  `SECURITY.md` disclosure policy updates, and `CONTRIBUTING.md` guidelines.
+- **Supply-chain & CI pinning:** Pinned GitHub Actions to full commit SHAs with
+  least-privilege job permissions, pinned `pypa/gh-action-pypi-publish` (`v1.14.3`),
+  and updated `release.yml` for immutable GitHub Releases with SHA-256 checksums, SLSA
+  build provenance (`actions/attest-build-provenance`), and keyless Cosign `.sigstore.json`
+  signing.
+- **Fuzzing & parser hardening:** Added continuous fuzz harness (`fuzz/fuzz_record_index.py`)
+  and corpus regression tests (`tests/test_fuzz_corpus.py`), plus defensive parsing and
+  determinism hardening across `record_index`.
+- **CI & dependency updates:** Added Atlas repository map checks, Codecov OIDC coverage/test
+  uploads, `uv.lock` locked sync, and `site/` lockfile security updates (`devalue` and npm
+  audit fixes).
+
 ## [0.1.0] — 2026-08-11
 
 The extraction version. Nothing is published to PyPI at this tag; `release.yml` publishes
@@ -103,6 +122,7 @@ with a number attached. None affects the two current consumers.
   the entry point belongs to the consumer and this package supplies the contract it runs
   under.
 
+[0.1.1]: https://github.com/mcp-tool-shop-org/record-index/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mcp-tool-shop-org/record-index/releases/tag/v0.1.0
 
 ## Unreleased — queued for 0.1.1
