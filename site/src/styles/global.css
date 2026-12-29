@@ -5,3 +5,16 @@
 @theme {
   --color-accent: #8b5cf6;
 }
+
+[data-copy-card], .grid > * {
+  min-width: 0;
+}
+
+main {
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 3px solid #ddd6fe;
+  outline-offset: 2px;
+}

@@ -1,25 +1,14 @@
 # record-index: how it works
 
-Mapped at 2026-12-08 from commit 71298ed by Atlas 1.28.0.
+Mapped at 2026-12-29 from commit 0e4e01e by Atlas 1.28.0.
 
 ## What this is
 
-7 parts, mostly Python (28 files), CSS (2), TypeScript (2), Astro (1) and JavaScript (1). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
+7 parts, mostly Python (28 files), CSS (2), JavaScript (2), TypeScript (2) and Astro (1). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
 
-## What changed since 2026-12-05 (22d6fa8)
+## What changed since 2026-12-08 (71298ed)
 
-- fuzz now imports record_index.
-- tests now imports fuzz.
-- CI's pull request trigger now also names `CONTRIBUTING.md`, `fuzz/**` and `uv.lock`.
-- CI's push trigger now also names `CONTRIBUTING.md`, `fuzz/**` and `uv.lock`.
-- CI now also checks fuzz/ and record_index/.
-- And 5 more changes to doors.
-- docs/experiments is now written by fuzz/fuzz_record_index.py.
-- docs/experiments/E01-kickoff.md is now written by fuzz/fuzz_record_index.py.
-- docs/experiments/E01-ruling.md is now written by fuzz/fuzz_record_index.py.
-- And 1 more new writer or reader of a place.
-- fuzz is a new part, drawn from `fuzz/**`.
-- 6 files added and 17 changed content, across 5 parts.
+Nothing structural changed since 2026-12-08; 1 file added and 15 changed content.
 
 ## What comes in
 

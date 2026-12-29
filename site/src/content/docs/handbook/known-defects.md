@@ -126,7 +126,7 @@ Where: `record_index/conventions.py`, `MAY_BE_EMPTY`. Test:
 
 ---
 
-# Pinned as measured, not as approved
+## Pinned as measured, not as approved
 
 Three behaviours are pinned by ordinary tests that say, in their own docstrings, that they
 record what the tool *does* rather than what it *should* do. They are not defects and not

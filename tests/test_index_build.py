@@ -229,3 +229,36 @@ def test_no_two_exit_codes_collide():
     codes = [I.EXIT_OK, I.EXIT_USER, I.EXIT_RUNTIME, I.EXIT_PARTIAL,
              I.EXIT_REFUSED]
     assert len(set(codes)) == len(codes)
+
+
+def test_one_schema_and_data_commit_then_vacuum(alpha, tmp_path):
+    db = tmp_path / "fresh.db"
+    alpha.build(str(db), quiet=True)
+    # SQLite file header offset 24 counts transactions in DELETE journal mode.
+    assert int.from_bytes(db.read_bytes()[24:28], "big") == 2
+
+
+def test_build_reads_once_and_refreshes_between_builds(alpha, tmp_path, monkeypatch):
+    import io
+    from collections import Counter
+
+    reads = Counter()
+    original = io.open
+
+    def observed(path, *args, **kwargs):
+        if str(path).endswith(".md"):
+            reads[path] += 1
+        return original(path, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", observed)
+    record = alpha.record()
+    for n in (1, 2):
+        I.build(record, str(tmp_path / "fresh.db"), quiet=True)
+        assert set(reads.values()) == {n}
+
+
+def test_artifact_provenance_accepts_single_pass_rulings(alpha):
+    record = alpha.record()
+    rulings = record.parse_rulings()
+    expected = record.parse_artifacts(rulings)
+    assert record.parse_artifacts(iter(reversed(rulings))) == expected

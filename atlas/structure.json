@@ -186,7 +186,7 @@
               "line": 239
             }
           ],
-          "hash": "31975f7550440072adcab7fb897c838aff40bc4539552e278c307f1e248a98f8",
+          "hash": "30cd147011568713b075699b482ae3f2162c08753abf133817998341bd1c7e97",
           "importsFiles": [
             "record_index/claims.py",
             "record_index/conventions.py",
@@ -427,20 +427,20 @@
             {
               "in": "query",
               "kind": "except",
-              "line": 256
+              "line": 259
             },
             {
               "in": "query",
               "kind": "except",
-              "line": 266
+              "line": 269
             },
             {
               "in": "survivable_stdout",
               "kind": "except",
-              "line": 551
+              "line": 554
             }
           ],
-          "hash": "dbdc0e1d6768dcc2e4b78a3e400da7601da2b363bd04993aee57f918a0f01d78",
+          "hash": "0553858e123f34b2ae44b12f5edabbb7ad4193fbd261584bce4200f6459a466f",
           "importOrder": [
             "record_index/__init__.py",
             "record_index/text.py",
@@ -469,15 +469,15 @@
             {
               "in": "assert_no_undiscovered_handoffs",
               "kind": "raise",
-              "line": 132
+              "line": 150
             },
             {
               "in": "parse_decisions",
               "kind": "except",
-              "line": 617
+              "line": 635
             }
           ],
-          "hash": "dab8d5b75f50cc5b0a58371fe9d5cc85407cfbd26be0bdc1bb2a194fd0070a72",
+          "hash": "ca13abcbe0071e0950618baeac2b5dae5ce9fa2cf17335f6b23ef90c2ffec3af",
           "importOrder": [
             "record_index/__init__.py",
             "record_index/text.py",
@@ -554,7 +554,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "ccab2eb175d4969477ad816ec6f6a9eb472776410ea6236ad587dc34c64d4c19",
+          "hash": "4dae3469acdc661f02096a4db3b1973181b4a30fcd6492b19ed98e23c43fe143",
           "path": "CHANGELOG.md"
         },
         {
@@ -586,7 +586,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "d7aaefc7e7d6a5c8cf9c72b9487dc64d39b457d3171b4aefc89cf8a6deb86985",
+          "hash": "399be4ebf223929c412da9ce62c9e8e86128106a0667c02317c3e34d6797cc66",
           "path": "README.md"
         },
         {
@@ -606,11 +606,11 @@
           "path": "codecov.yml"
         },
         {
-          "hash": "ddd460e7889d67a9cc1f2210b71d982870ff21aafdcc3dac13aa3560ce65899c",
+          "hash": "8d1782e9be9d87287a556dc064c784dd15e3a225629e3720d42ff64060665c42",
           "path": "pyproject.toml"
         },
         {
-          "hash": "5d260848ee5cb1658f69529c174a6bcdc4bd3ccf6a2dfcc12502e145e12c466a",
+          "hash": "7121d8ec2b8882e9c6c7acd3b83dc9d34f2b4a864ce1e7a33bed9d7a1024fba8",
           "path": "uv.lock"
         }
       ],
@@ -689,11 +689,51 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "4f9749893d8f62eae89c3f87a9cdca97e671af6dc16ba7ac01f89b44f0314aa8",
+          "hash": "ef5adeb2256322d226e9f646c5598a483f78c658d70f311ca89225c04f65d544",
+          "importNames": [
+            {
+              "form": "import",
+              "line": 2,
+              "names": [
+                {
+                  "name": "chromium"
+                }
+              ],
+              "purl": "pkg:npm/playwright",
+              "specifier": "playwright",
+              "typeOnly": false
+            },
+            {
+              "form": "import",
+              "line": 3,
+              "names": [
+                {
+                  "name": "preview"
+                }
+              ],
+              "purl": "pkg:npm/astro",
+              "specifier": "astro",
+              "typeOnly": false
+            }
+          ],
+          "packages": [
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/astro"
+            },
+            {
+              "manifest": "site/package.json",
+              "purl": "pkg:npm/playwright"
+            }
+          ],
+          "path": "site/check-a11y.mjs"
+        },
+        {
+          "hash": "4c437bfaf05e24bb9fc46b98dc32522d1890b670cca6bcf31d34d09fe6344e5a",
           "path": "site/package-lock.json"
         },
         {
-          "hash": "0bb6b6c4b0e18800422ce781e5c7194d29a1cd8c8d892dcdf9fae5681f207cb5",
+          "hash": "b51979b07d79021a2b22dda2149c365a0329b2a7ab4c22a0884ccbf1822030a6",
           "path": "site/package.json"
         },
         {
@@ -750,7 +790,7 @@
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
-          "hash": "cc1bdb366ba2744d5772ee5e7614b2bd12c8c8370c64025a608424a46d239bd1",
+          "hash": "9a4408fee6744ceb8171876d39950d2d087d108031755f20d02ac6fe59ad6e53",
           "path": "site/src/content/docs/handbook/known-defects.md"
         },
         {
@@ -758,7 +798,7 @@
           "path": "site/src/content/docs/handbook/verify-and-certificate.md"
         },
         {
-          "hash": "6bc53d351f60ad74390521934d7217e10131e87f0827e98d065d191471b7709f",
+          "hash": "9b8a175d37a0f9889d09ee96b4d78a777db9a3df2bbea2a86f234a2005262b8f",
           "importNames": [
             {
               "form": "import",
@@ -875,11 +915,11 @@
           "path": "site/src/site-config.ts"
         },
         {
-          "hash": "020ce7a18e9400e5334f7897e39854370300d7ff5e07649450edb49b7508afeb",
+          "hash": "fe91c7ebc7e1d7f2bda42d4c27185d534e5c682084469f1381c572f80c256f48",
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "22520d59e1e810ab94bc6466ed89d294fbe63f99db6f23037f411dfcd141482e",
+          "hash": "7c2644757cda45bc0560c0adad7d55663ded2e527dc1c79d11f64f41eb52abd1",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -1042,7 +1082,7 @@
             "test_the_unbound_surface_is_the_command_half_only",
             "test_there_is_no_walk_up_from_the_working_directory"
           ],
-          "hash": "e19095d2e3be78e03d2db4adb70ce080e9b0faae98f8da5eb98c2e5b9efe565a",
+          "hash": "3d4002a5182de88560f7e0b7a9a0dee9867645ca61c9729ab6e9f055841143e1",
           "importsFiles": [
             "record_index/__init__.py",
             "record_index/conventions.py",
@@ -1334,10 +1374,13 @@
             "test_a_build_replaces_the_previous_database_rather_than_adding_to_it",
             "test_a_quiet_build_prints_nothing_and_a_loud_one_prints_the_counts",
             "test_alphas_build_returns_the_hand_derived_counts",
+            "test_artifact_provenance_accepts_single_pass_rulings",
             "test_betas_build_returns_its_own_counts_which_are_not_alphas",
+            "test_build_reads_once_and_refreshes_between_builds",
             "test_every_row_carries_a_file_an_anchor_a_locator_and_a_line",
             "test_experiment_is_a_column_and_not_part_of_any_key",
             "test_no_two_exit_codes_collide",
+            "test_one_schema_and_data_commit_then_vacuum",
             "test_only_the_two_title_columns_are_indexed",
             "test_sequence_gaps_finds_a_hole_and_is_silent_on_a_complete_run",
             "test_sequence_numbers_ignores_a_lettered_number",
@@ -1351,7 +1394,7 @@
             "test_the_rulings_primary_key_is_arc_number_kind",
             "test_the_search_title_and_the_displayed_title_are_separate_surfaces"
           ],
-          "hash": "9671041c013cb7ebd5ff26204bcf68a9337e1920726a411baf7c538b87753ec6",
+          "hash": "447d7abc24c2e303ba4b0394bd9933f3ca792142236bc76c20b3be0bc13ec22d",
           "importsFiles": [
             "record_index/__init__.py",
             "record_index/index.py"
@@ -2464,8 +2507,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "71298edd0db31cf7ddebe006e1ec35e78e9cdbbe",
-    "tracked": 88
+    "commit": "0e4e01e54c6f16fcb45f55306d993f90f850bb38",
+    "tracked": 89
   },
   "landings": [
     {
@@ -2639,8 +2682,8 @@
       "manifest": "site/package.json",
       "name": "@mcptoolshop/site-theme",
       "purl": "pkg:npm/%40mcptoolshop/site-theme",
-      "range": "^2.1.0",
-      "version": "2.1.0",
+      "range": "^2.4.1",
+      "version": "2.4.1",
       "versionFrom": "site/package-lock.json"
     },
     {
@@ -2671,6 +2714,16 @@
       "purl": "pkg:npm/tailwindcss",
       "range": "^4.3.3",
       "version": "4.3.3",
+      "versionFrom": "site/package-lock.json"
+    },
+    {
+      "field": "devDependencies",
+      "kind": "registry",
+      "manifest": "site/package.json",
+      "name": "playwright",
+      "purl": "pkg:npm/playwright",
+      "range": "^1.66.1",
+      "version": "1.66.1",
       "versionFrom": "site/package-lock.json"
     }
   ],
