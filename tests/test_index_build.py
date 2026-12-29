@@ -262,3 +262,71 @@ def test_artifact_provenance_accepts_single_pass_rulings(alpha):
     rulings = record.parse_rulings()
     expected = record.parse_artifacts(rulings)
     assert record.parse_artifacts(iter(reversed(rulings))) == expected
+
+
+def test_atomic_build_preserves_existing_db_on_mid_build_failure(
+        alpha, alpha_conv, tmp_path):
+    """A mid-build sqlite3.IntegrityError must leave the prior valid DB intact
+    and remove all temporary staging files."""
+    import json
+    from record_index.conventions import Conventions
+    from record_index.parse import Record
+
+    db = tmp_path / "live.db"
+    alpha.build(str(db), quiet=True)
+    before = db.read_bytes()
+
+    doc = json.loads(json.dumps(alpha_conv.doc))
+    doc["discovery"]["ruling_arc"] = {"leading": True}
+    bad_rec = Record(alpha.root, Conventions(doc))
+
+    with pytest.raises(sqlite3.IntegrityError):
+        I.build(bad_rec, str(db), quiet=True)
+
+    assert db.read_bytes() == before
+    leftovers = [p.name for p in tmp_path.iterdir() if ".tmp." in p.name]
+    assert leftovers == []
+
+
+def test_root_containment_blocks_lexical_and_symlink_escapes(copy_fixture, tmp_path):
+    """Paths and symlinks resolving outside the record root are refused before
+    any read, hash, delete, or write occurs."""
+    import record_index
+    from record_index.conventions import ConventionsError
+
+    root = copy_fixture("alpha")
+    outside = tmp_path / "outside-secret.md"
+    outside.write_text("# secret\n", encoding="utf-8")
+
+    conv = record_index.conventions.load(
+        os.path.join(root, "docs", "index", "conventions.json")
+    )
+    rec = record_index.Record(root, conv)
+
+    with pytest.raises(ConventionsError):
+        rec.path("../outside-secret.md")
+    with pytest.raises(ConventionsError):
+        rec.read("../outside-secret.md")
+
+    link_md = os.path.join(root, "docs", "escaped.md")
+    try:
+        os.symlink(str(outside), link_md)
+    except OSError:
+        pytest.skip("symlinks not permitted in this environment")
+
+    with pytest.raises(ConventionsError):
+        rec.read("docs/escaped.md")
+    with pytest.raises(ConventionsError):
+        rec.record_markdown()
+    with pytest.raises(ConventionsError):
+        rec.sweep_markdown()
+    os.remove(link_md)
+
+    out_dir = tmp_path / "outside-dir"
+    out_dir.mkdir()
+    link_dir = os.path.join(root, "docs", "index")
+    os.rename(link_dir, link_dir + ".bak")
+    os.symlink(str(out_dir), link_dir, target_is_directory=True)
+    b = record_index.Binding(root, conv)
+    with pytest.raises(ConventionsError):
+        b.db_default()

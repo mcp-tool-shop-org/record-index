@@ -15,10 +15,10 @@ the commands are given so you can re-run them.
 
 | Version | Supported |
 |---------|-----------|
-| `main` | Yes — the only supported state |
+| `0.1.2` / `main` | Yes — current release on PyPI |
 
-`0.1.0` is the extraction version; see [CHANGELOG.md](CHANGELOG.md) for what it marks and
-what it deliberately does not. Nothing has been published to PyPI as of 2026-08-11.
+`0.1.2` is published on PyPI via OIDC Trusted Publishing (`release.yml` fires on `v*` tag
+pushes and manual `workflow_dispatch`); see [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Reporting a vulnerability
 
@@ -50,13 +50,17 @@ Include:
   itself: an autouse guard hashes both committed fixture corpora around every test and names
   any test that modified one.
 - **A derived SQLite database**, at the path the declaration names or the caller passes.
-  `build()` **removes and regenerates it from scratch** on every run; it holds no input that
-  did not come from a markdown file already in the consuming repo.
-- **A certificate**, written beside that database as `<db>.cert.json`. It carries the
-  database's size and sha256, a per-file sha256 manifest of the markdown the index read, the
-  verify transcript, and a UTC timestamp.
-- **Two temporary databases** during `verify` leg 1, at `<db>.det_a.<pid>` and
-  `<db>.det_b.<pid>`, both removed before the leg returns.
+  `build()` writes to a sibling temporary file, validates integrity, and atomically replaces
+  the target via `os.replace()` on success so a failed build never destroys an existing
+  valid database. It holds no input that did not come from a markdown file already in the
+  consuming repo.
+- **A certificate**, written beside that database as `<db>.cert.json`. `build_and_certify()`
+  stages both the database and certificate in sibling temporary files and promotes them
+  together via `os.replace()`. It carries the database's size and sha256, a per-file sha256
+  manifest of the markdown the index read, the verify transcript, and a UTC timestamp.
+- **Temporary verification files**: standalone `verify()` runs leg 1 determinism in
+  `:memory:` without writing temporary files to disk; `build_and_certify()` verifies against
+  a single per-invocation sibling temporary database removed in a `finally` block.
 
 Nothing else is written. There is no cache directory, no home-directory state, no lockfile
 outside the paths above.
@@ -79,18 +83,18 @@ The package imports **no** module capable of opening a socket.
 
 ```bash
 grep -rnE "\b(socket|ssl|urllib|http|httplib|requests|httpx|aiohttp|ftplib|smtplib|poplib|imaplib|telnetlib|xmlrpc|webbrowser|subprocess|multiprocessing|ctypes)\b" record_index/
-# → zero matches (2026-08-11, 10 modules, 3,038 lines)
+# → zero matches (10 modules, 4,402 lines)
 ```
 
 The full set of modules `record_index/` imports, measured by parsing every module's import
 statements rather than by reading its docstrings:
 
 ```
-argparse  ast  codecs  datetime  hashlib  io  json
-os  re  sqlite3  sys  traceback  unicodedata
+__future__  argparse  bisect  contextlib  datetime  hashlib  io
+json  os  re  sqlite3  sys  traceback  typing  unicodedata
 ```
 
-All thirteen are standard library. This is not only documented — it is a **test**:
+All fifteen are standard library. This is not only documented — it is a **test**:
 `tests/test_packaging.py::test_no_module_imports_anything_outside_the_standard_library`
 walks every module's AST against that allow-list and fails on anything else, and
 `test_the_runtime_dependency_list_is_empty` asserts the same property from the project
@@ -110,19 +114,24 @@ indexes and write access to the directory holding the database and its certifica
 
 ### Known sharp edges, disclosed rather than claimed away
 
-- **File operations are not sandboxed.** The record root comes from the caller's declaration
-  or an explicit `root=` argument, and the database path comes from the caller, `--db`, or
-  the declared environment variable. There is no allow-list of directories and no
-  confinement. `build()` **deletes the database path before writing it**, so a caller that
-  points `--db` at a file it cares about loses that file.
+- **Declared paths and corpus symlinks are confined to the record root; explicit `--db` is
+  caller-controlled.** All paths in `conventions.json` (`repo.db_rel`, `markers`,
+  `corpora.*`, `discovery.topical_ruling_files`, `verify.count_checks`, `verify.seeded`)
+  and every file or symlink read or walked under the record root are validated lexically
+  and canonically via `os.path.realpath()` + `os.path.commonpath()` to refuse `..`
+  traversal, absolute paths, and escaping symlinks (`EXIT_REFUSED`, exit code 4). Explicit
+  `--db` flags and `$DB_ENV` overrides remain caller-controlled so operators and tests can
+  target databases outside the checkout.
 - **The database is regenerated, never migrated.** It is derived state. If your markdown is
   gone, the index is not a backup of it.
 - **Declared patterns are compiled as regular expressions.** A repo's own `conventions.json`
   supplies them, so a hostile declaration could supply a pathological pattern and make a
   build slow. The declaration is a file in your own repo, at the same trust level as the
   code that reads it — but if you consume a declaration you did not write, read it first.
-- **`verify.count_checks` interpolates its declared `table` and `where` into SQL.** Same
-  trust boundary, stated explicitly rather than left for a reader to discover.
+- **`verify.count_checks` validates tables and parameterizes `WHERE` predicates.** Table
+  names are checked against the seven schema tables, column names against each table's
+  allowlist, and `WHERE` clauses are parsed into parameterized `=` / `IS [NOT] NULL`
+  predicates joined by `AND` before execution.
 - **A gate that fires raises; it does not `assert`-and-hope.** `parse.py` raises
   `AssertionError` carrying `ANDON:` text where a discovery glob would silently drop a
   document, and the CLI contract reports it as `GATE_FIRED` with exit 4 and the hint that
@@ -130,11 +139,11 @@ indexes and write access to the directory holding the database and its certifica
   under `python -O` or with `PYTHONOPTIMIZE=1` does not delete this gate — it is a `raise`,
   not an `assert` statement — but any `assert` in *your* adapter would be deleted, which is
   the general reason gates in this house `raise`.
-- **Four known defects are open and named**, three of them values hard-coded from the repo
+- **Five known defects are open and named**, three of them values hard-coded from the repo
   this was extracted from. They are reproduced and pinned in-tree as `xfail(strict=True)`
   tests, and listed in the README and on the handbook's
   [known defects](https://mcp-tool-shop-org.github.io/record-index/handbook/known-defects/)
-  page. None is a security defect; all four are correctness defects disclosed on the front
+  page. None is a security defect; all five are correctness defects disclosed on the front
   page rather than footnoted.
 
 ## Scope

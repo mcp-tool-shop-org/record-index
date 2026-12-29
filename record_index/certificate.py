@@ -14,29 +14,69 @@ a certificate found beside a DIFFERENT index is detected rather than trusted -
 that check is what makes "verified" a property of the bytes present rather than
 of a file having once existed.
 """
+from __future__ import annotations
+
 import hashlib
 import io
 import json
 import os
 import sys
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING, Any, NotRequired, TextIO, TypedDict
 
 from .index import EXIT_OK
+from .parse import Record
 
-CERT_SUFFIX = ".cert.json"
-CERT_SCHEMA = "record-index-certificate/1"
+if TYPE_CHECKING:
+    from . import Binding
+
+CERT_SUFFIX: str = ".cert.json"
+CERT_SCHEMA: str = "record-index-certificate/1"
 
 #: DUAL-ACCEPT ON READ. The writer emits exactly one id; the reader accepts the
 #: pre-extraction one too, so a certificate written before the rename keeps
 #: verifying instead of turning a working index into NEVER_VERIFIED on upgrade.
-CERT_SCHEMA_ACCEPTED = (CERT_SCHEMA, "facet-record-index-certificate/1")
+CERT_SCHEMA_ACCEPTED: tuple[str, str] = (CERT_SCHEMA, "facet-record-index-certificate/1")
 
 
-def cert_path(db_path):
+class CertDbMeta(TypedDict):
+    path: str
+    bytes: int
+    sha256: str
+
+
+class CertCorpusMeta(TypedDict):
+    files: int
+    id: str
+    manifest: dict[str, str]
+
+
+class CertificateDoc(TypedDict):
+    schema: str
+    written_by: str
+    repo: str
+    verb: str
+    verified_utc: str
+    state: str
+    verify_exit_code: int
+    db: CertDbMeta
+    corpus: CertCorpusMeta
+    transcript: list[str]
+
+
+class HealthResult(TypedDict):
+    state: str
+    serving: bool
+    why: str | None
+    moved: NotRequired[list[str]]
+    moved_total: NotRequired[int]
+
+
+def cert_path(db_path: str) -> str:
     return db_path + CERT_SUFFIX
 
 
-def _digest(path):
+def _digest(path: str) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
@@ -44,7 +84,7 @@ def _digest(path):
     return h.hexdigest()
 
 
-def corpus_manifest(rec):
+def corpus_manifest(rec: Record) -> dict[str, str]:
     """path -> sha256 for every markdown file the index reads.
 
     The manifest is what makes staleness measurable rather than guessed: the
@@ -52,15 +92,15 @@ def corpus_manifest(rec):
     is named. A warning a session cannot act on is a warning it learns to
     ignore.
     """
-    out = {}
+    out: dict[str, str] = {}
     for rel in rec.record_markdown():
-        p = rec.path(rel)
-        if os.path.exists(p):
-            out[rel] = _digest(p)
+        if rec.exists(rel):
+            raw = rec.read_bytes(rel)
+            out[rel] = hashlib.sha256(raw).hexdigest()
     return out
 
 
-def corpus_id(manifest):
+def corpus_id(manifest: dict[str, str]) -> str:
     """One digest over the whole manifest, order-independent by sorting."""
     h = hashlib.sha256()
     for rel in sorted(manifest):
@@ -69,71 +109,100 @@ def corpus_id(manifest):
     return h.hexdigest()
 
 
-class _Tee(object):
+class _Tee:
     """Capture verify's transcript while still printing it.
 
     Printing matters: a verb that swallowed its own transcript would make the
     operator read a JSON file to find out what happened.
     """
 
-    def __init__(self, stream):
-        self.stream = stream
-        self.buf = []
+    def __init__(self, stream: TextIO) -> None:
+        self.stream: TextIO = stream
+        self.buf: list[str] = []
 
-    def write(self, s):
+    def write(self, s: str) -> int:
         self.buf.append(s)
-        self.stream.write(s)
+        return self.stream.write(s)
 
-    def flush(self):
+    def flush(self) -> None:
         self.stream.flush()
 
-    def __getattr__(self, item):
+    def __getattr__(self, item: str) -> Any:
         return getattr(self.stream, item)
 
 
-def build_and_certify(binding, db_path, verb="build_and_certify"):
-    """Build, verify in-process, and write the certificate. One verb.
+def build_and_certify(
+    binding: Binding,
+    db_path: str,
+    verb: str = "build_and_certify",
+) -> CertificateDoc:
+    """Build, verify in-process, and atomically publish db + certificate.
 
     Returns the certificate document. The exit code of the verify is carried in
     `verify_exit_code` so a caller reads a persisted field rather than a shell's
     `$?` that nobody kept.
     """
-    rec = binding.record()
     from .index import build as _build, verify as _verify
-    _build(rec, db_path, quiet=True)
 
-    tee = _Tee(sys.stdout)
-    old = sys.stdout
-    sys.stdout = tee
+    d = os.path.dirname(db_path)
+    if d and not os.path.isdir(d):
+        os.makedirs(d)
+
+    nonce = "%d.%s" % (os.getpid(), os.urandom(8).hex())
+    staged_db = "%s.stage.%s" % (db_path, nonce)
+    staged_cert = "%s.stage.%s" % (cert_path(db_path), nonce)
+
     try:
-        rc = _verify(binding.record(), db_path)
-    finally:
-        sys.stdout = old
-    transcript = "".join(tee.buf).split("\n")
+        rec = binding.record()
+        with rec.snapshot_reads():
+            manifest = corpus_manifest(rec)
+            _build(rec, staged_db, quiet=True)
 
-    manifest = corpus_manifest(rec)
-    doc = {
-        "schema": CERT_SCHEMA,
-        "written_by": "record_index.certificate",
-        "repo": binding.conv.name,
-        "verb": verb,
-        "verified_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "state": "PASSED" if rc == EXIT_OK else "FAILED",
-        "verify_exit_code": rc,
-        "db": {"path": os.path.basename(db_path),
-               "bytes": os.path.getsize(db_path),
-               "sha256": _digest(db_path)},
-        "corpus": {"files": len(manifest), "id": corpus_id(manifest),
-                   "manifest": manifest},
-        "transcript": transcript,
-    }
-    with io.open(cert_path(db_path), "w", encoding="utf-8") as fh:
-        json.dump(doc, fh, indent=2, ensure_ascii=False, sort_keys=True)
-        fh.write("\n")
-    return doc
+        tee = _Tee(sys.stdout)
+        rc = _verify(
+            binding.record(),
+            staged_db,
+            stream=tee,
+            first_build_path=staged_db,
+        )
+        transcript = "".join(tee.buf).split("\n")
+
+        doc: CertificateDoc = {
+            "schema": CERT_SCHEMA,
+            "written_by": "record_index.certificate",
+            "repo": binding.conv.name,
+            "verb": verb,
+            "verified_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "state": "PASSED" if rc == EXIT_OK else "FAILED",
+            "verify_exit_code": rc,
+            "db": {
+                "path": os.path.basename(db_path),
+                "bytes": os.path.getsize(staged_db),
+                "sha256": _digest(staged_db),
+            },
+            "corpus": {
+                "files": len(manifest),
+                "id": corpus_id(manifest),
+                "manifest": manifest,
+            },
+            "transcript": transcript,
+        }
+        with io.open(staged_cert, "w", encoding="utf-8") as fh:
+            json.dump(doc, fh, indent=2, ensure_ascii=False, sort_keys=True)
+            fh.write("\n")
+
+        os.replace(staged_db, db_path)
+        os.replace(staged_cert, cert_path(db_path))
+        return doc
+    except BaseException:
+        if os.path.exists(staged_db):
+            os.remove(staged_db)
+        if os.path.exists(staged_cert):
+            os.remove(staged_cert)
+        raise
 
 
-def health(binding, db_path):
+def health(binding: Binding, db_path: str) -> HealthResult:
     """SERVING / STALE / the refusal that says why. Cheap - one small file."""
     if not os.path.exists(db_path):
         return {"state": "INDEX_MISSING", "serving": False,
@@ -144,7 +213,7 @@ def health(binding, db_path):
                 "why": "no certificate beside %s" % os.path.basename(db_path)}
     try:
         with io.open(cp, encoding="utf-8") as fh:
-            doc = json.load(fh)
+            doc: Any = json.load(fh)
         if not isinstance(doc, dict):
             raise ValueError("certificate is not an object")
         for k in ("schema", "state", "db", "corpus"):

@@ -299,3 +299,29 @@ def test_a_claim_on_a_line_naming_no_arc_is_unparseable(alpha, alpha_conv,
     C.claims(Record(root, alpha_conv), alpha_db)
     out = capsys.readouterr().out
     assert "no arc attributable on this line" in out
+
+
+def test_claims_reads_each_markdown_file_once_under_snapshot_reads(
+        alpha, alpha_db, monkeypatch, capsys):
+    from collections import Counter
+
+    reads = Counter()
+    orig_open = io.open
+
+    def counting_open(path, *args, **kwargs):
+        if str(path).endswith(".md"):
+            reads[os.path.normpath(str(path))] += 1
+        return orig_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", counting_open)
+    assert alpha.claims(alpha_db) == 0
+    capsys.readouterr()
+    assert reads
+    assert max(reads.values()) == 1
+
+
+def test_claims_raises_on_missing_db_without_creating_file(alpha, tmp_path):
+    missing = str(tmp_path / "missing.db")
+    with pytest.raises(FileNotFoundError):
+        alpha.claims(missing)
+    assert not os.path.exists(missing)

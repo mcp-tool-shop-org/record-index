@@ -14,9 +14,12 @@ record can see that it does not yet.
 None of these is a convention. A repo that overrides one is tuning, not
 declaring, and the override does not change what any document MEANS.
 """
+from __future__ import annotations
+
+from typing import Any
 
 
-class Mechanism(object):
+class Mechanism:
     """Tuning values. Constructed with defaults; a repo may override any of them.
 
     CALIBRATION, ONE LINE PER VALUE. `facet@2026-08` means: measured on the facet
@@ -29,55 +32,55 @@ class Mechanism(object):
     #: title-coverage-first 11/14, against 13/14 for scaling. Every variant is a
     #: generic retrieval mechanism; none knows about a specific document.
     #: CALIBRATED: facet@2026-08, seeded set of 19.
-    BM25_TITLE_WEIGHT = 8.0
-    BM25_BODY_WEIGHT = 1.0
+    BM25_TITLE_WEIGHT: float = 8.0
+    BM25_BODY_WEIGHT: float = 1.0
 
     #: re-ranking window; fixed rather than derived, so `q` is deterministic.
     #: CALIBRATED: facet@2026-08 - large enough that the seeded targets were
     #: inside it, never tuned against a target that was outside.
-    CANDIDATES = 400
+    CANDIDATES: int = 400
 
     #: exact-phrase hits are a BEST-BET SLOT, not a takeover. Uncapped, a phrase
     #: appearing in a pointer document monopolises the page.
     #: CALIBRATED: facet@2026-08 - measured on a record whose own dispatch quotes
     #: every seeded question verbatim, which is what made the cap necessary.
-    PHRASE_SLOTS = 3
+    PHRASE_SLOTS: int = 3
 
     #: a holding longer than this is truncated with an ellipsis.
     #: CALIBRATED: facet@2026-08, chosen to fit a terminal row; no measurement
     #: behind the exact figure, and it is named here rather than left unnamed.
-    ONE_LINE_LIMIT = 240
+    ONE_LINE_LIMIT: int = 240
 
     #: a law statement shorter than this is not a law - it is a fragment of one.
     #: CALIBRATED: facet@2026-08 on CLAUDE.md's bold-lead corpus.
-    MIN_LAW_STATEMENT = 12
+    MIN_LAW_STATEMENT: int = 12
 
     #: a prose section shorter than this is not indexed on its own.
     #: CALIBRATED: facet@2026-08.
-    MIN_PROSE_BODY = 40
+    MIN_PROSE_BODY: int = 40
 
     #: how much of a row's body the supersession linker reads.
     #: CALIBRATED: facet@2026-08 - long enough to reach the correction verbs in
     #: the longest ruling measured then.
-    SUPERSEDE_BODY_SCAN = 4000
+    SUPERSEDE_BODY_SCAN: int = 4000
 
     #: caps on accumulated artifact / phenomenon body text.
     #: CALIBRATED: facet@2026-08.
-    ARTIFACT_BODY_CAP = 1200
-    PHENOMENON_BODY_CAP = 4000
+    ARTIFACT_BODY_CAP: int = 1200
+    PHENOMENON_BODY_CAP: int = 4000
 
     #: how many named files per class a staleness banner lists before "and N more".
-    STALE_NAMES = 12
+    STALE_NAMES: int = 12
 
     #: record_get's default and maximum block sizes.
-    GET_DEFAULT_LINES = 120
-    GET_MAX_LINES = 400
+    GET_DEFAULT_LINES: int = 120
+    GET_MAX_LINES: int = 400
 
     #: how many transcript lines a write verb echoes; the full transcript is in
     #: the certificate, so this is a convenience, not the record.
-    TRANSCRIPT_TAIL = 15
+    TRANSCRIPT_TAIL: int = 15
 
-    def __init__(self, **overrides):
+    def __init__(self, **overrides: Any) -> None:
         unknown = [k for k in overrides
                    if not (k.isupper() and hasattr(Mechanism, k))]
         if unknown:
@@ -88,7 +91,7 @@ class Mechanism(object):
         for k, v in overrides.items():
             setattr(self, k, v)
 
-    def calibration_note(self):
+    def calibration_note(self) -> str:
         """One line a report can print so a quoted number carries its provenance."""
         return ("mechanism: bm25(%.1f, %.1f), candidates %d, phrase slots %d "
                 "- calibrated on facet@2026-08 (~250 files / 62k lines, seeded "

@@ -24,3 +24,45 @@
   --sl-color-accent-high: #4c1d95;
   --sl-color-text-accent: #5b21b6;
 }
+
+/* WCAG 2.2 SC 1.4.11 Non-text Contrast (>= 3.0:1) on light-mode search controls */
+@media (min-width: 50rem) {
+  :root[data-theme="light"] site-search button[data-open-modal] {
+    border-color: #71717a;
+  }
+}
+
+:root[data-theme="light"] #starlight__search {
+  --pagefind-ui-border: #71717a;
+}
+
+/* WCAG 2.2 AA (>= 4.5:1) contrast for linked inline code in light mode */
+:root[data-theme="light"] .sl-markdown-content a code:not(:where(.not-content *)),
+:root[data-theme="light"] a code {
+  color: var(--sl-color-accent-high);
+}
+
+/* WCAG 2.2 SC 2.5.3 Label in Name: keep shortcut keycaps out of search button visible label */
+site-search button[data-open-modal] > kbd {
+  display: none !important;
+}
+
+/* WCAG 2.2 SC 2.1.1 / 1.4.10: keyboard-focusable horizontal scroll for handbook tables */
+.sl-markdown-content .st-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0.5rem;
+}
+
+.sl-markdown-content .st-table-wrap:focus-visible {
+  outline: 2px solid var(--sl-color-accent-high);
+  outline-offset: 2px;
+}
+
+.sl-markdown-content .st-table-wrap > table:not(:where(.not-content *)) {
+  display: table;
+  width: 100%;
+  overflow: visible;
+  margin-top: 0;
+}

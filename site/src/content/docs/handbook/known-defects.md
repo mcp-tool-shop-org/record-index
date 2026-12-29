@@ -14,7 +14,7 @@ Each is paired with a second, ordinary test that pins the *current* behaviour wi
 attached — so the finding carries evidence, and a change to it is visible in the suite
 rather than only in prose.
 
-**None of the four affects the two current consumers.** Three of them are values hard-coded
+**None of the five affects the two current consumers.** Three of them are values hard-coded
 from the repo this package was extracted from, and all three were found by `beta`, the
 second fixture record-repo — which is the entire reason a second fixture exists.
 
@@ -22,7 +22,7 @@ second fixture record-repo — which is the entire reason a second fixture exist
 
 ## 1 — `verify()` doubles its diagnostic counts
 
-`Record.record()` hands back a **fresh** `Record` per call precisely so that vocabulary
+`Binding.record()` hands back a **fresh** `Record` per call precisely so that vocabulary
 counters and corpus findings do not accumulate across builds; the docstring names *`verify`
 builds three times in one process* as the reason. But `verify()` itself passes **one**
 `Record` to both of leg 1's builds, so every number in the transcript's two diagnostic
@@ -126,14 +126,6 @@ Where: `record_index/conventions.py`, `MAY_BE_EMPTY`. Test:
 
 ---
 
-## Pinned as measured, not as approved
-
-Three behaviours are pinned by ordinary tests that say, in their own docstrings, that they
-record what the tool *does* rather than what it *should* do. They are not defects and not
-endorsements; they are the places where a reader should know the answer was measured rather
-than designed.
-
-
 ## 5 — A rootless `Binding` on a db verb exits 2, not 4
 
 *Found after 0.1.0 shipped, by facet's clean-venv release gate (2026-08-11); this page said
@@ -149,6 +141,15 @@ run-from-a-checkout-or-pass-`--db` message that the `RootNotFound` branch alread
 Pinned by `tests/test_cli.py::test_a_rootless_binding_on_a_db_verb_refuses_rather_than_erroring`.
 The fix belongs in `db_default` or `main`'s `--db` precedence — not in every caller's
 adapter, though facet's adapter carries its own guard today.
+
+---
+
+## Pinned as measured, not as approved
+
+Three behaviours are pinned by ordinary tests that say, in their own docstrings, that they
+record what the tool *does* rather than what it *should* do. They are not defects and not
+endorsements; they are the places where a reader should know the answer was measured rather
+than designed.
 
 ## A `count_checks` leg naming an absent file exits 2, not 4
 

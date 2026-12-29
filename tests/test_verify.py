@@ -429,3 +429,58 @@ def test_a_binding_verifies_through_a_fresh_record_each_time(alpha, alpha_db,
 
 def test_record_index_exposes_the_verify_verb_through_the_binding(alpha):
     assert record_index.Binding(alpha.root, alpha.conv).verify.__self__ is not None
+
+
+def test_verify_refuses_missing_db_without_creating_files(alpha, tmp_path):
+    missing = str(tmp_path / "missing.db")
+    with pytest.raises(FileNotFoundError):
+        alpha.verify(missing)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_standalone_verify_creates_zero_temp_files_on_disk(alpha, alpha_db, tmp_path):
+    before = set(os.listdir(str(tmp_path)))
+    assert alpha.verify(alpha_db) == I.EXIT_OK
+    after = set(os.listdir(str(tmp_path)))
+    assert after == before
+
+
+def test_verify_cleans_up_temp_file_on_first_build_failure(alpha, alpha_db, tmp_path, monkeypatch):
+    def boom(*args, **kwargs):
+        tmp_b = args[1]
+        with open(tmp_b, "wb") as fh:
+            fh.write(b"partial")
+        raise RuntimeError("injected leg-1 failure")
+
+    monkeypatch.setattr(I, "build", boom)
+    with pytest.raises(RuntimeError, match="injected leg-1 failure"):
+        I.verify(alpha.record(), alpha_db, first_build_path=alpha_db)
+    leftovers = [p for p in os.listdir(str(tmp_path)) if ".det_b." in p]
+    assert leftovers == []
+
+
+def test_concurrent_verify_with_injected_streams_does_not_interleave(alpha, alpha_db):
+    import threading
+
+    results = []
+    errors = []
+
+    def worker():
+        buf = io.StringIO()
+        try:
+            rc = alpha.verify(alpha_db, stream=buf)
+            results.append((rc, buf.getvalue()))
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors
+    assert len(results) == 4
+    for rc, out in results:
+        assert rc == I.EXIT_OK
+        assert _tail(out) == "VERIFY PASSED - all four legs"

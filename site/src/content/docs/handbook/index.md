@@ -47,17 +47,16 @@ and it is the second consumer.
 
 ## Where it is
 
-| | As of 2026-08-11 |
+| | Current (`v0.1.2`) |
 |---|---|
-| Checks in the suite | 455 — 451 passing, 4 pinned as `xfail(strict=True)` |
-| Interpreters in CI | 3.11 and 3.13 |
+| Package version | `0.1.2` on PyPI (`pip install record-index`) |
+| Interpreters in CI | 3.11 and 3.13 (`ruff`, strict `mypy`, `pytest -W error`) |
 | Runtime dependencies | 0 — `sqlite3` + `re` + `json`, all stdlib |
 | Consumers | 2 — facet and armature |
-| Known defects | 4, reproduced and pinned in-tree |
-| On PyPI | **Not yet** |
+| Known defects | 5, reproduced and pinned in-tree as `xfail(strict=True)` |
 
-`release.yml` publishes via OIDC Trusted Publishing when a GitHub release is created;
-nothing publishes on push.
+`release.yml` publishes via OIDC Trusted Publishing on `v*` tag pushes and manual
+`workflow_dispatch`; nothing publishes on regular pushes.
 
 ## Why a second fixture repo exists
 
@@ -79,7 +78,7 @@ the [known defects](/record-index/handbook/known-defects/) page are hard-coded v
   governs, declared-empty semantics, and what happens on an undeclared root.
 - [Verify and the certificate](/record-index/handbook/verify-and-certificate/) — the four
   legs, the pairing, the exit-code contract, and the `health()` states.
-- [Known defects](/record-index/handbook/known-defects/) — four pinned defects and three
+- [Known defects](/record-index/handbook/known-defects/) — five pinned defects and three
   pinned observations, quoted from the tests that hold them.
 
 The canonical copies live in the repo:

@@ -1,18 +1,22 @@
 # record-index: how it works
 
-Mapped at 2026-12-29 from commit 0e4e01e by Atlas 1.28.0.
+Mapped at 2026-12-29 from commit d1ab642 by Atlas 1.28.0.
 
 ## What this is
 
-7 parts, mostly Python (28 files), CSS (2), JavaScript (2), TypeScript (2) and Astro (1). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
+7 parts, mostly Python (28 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
 
-## What changed since 2026-12-08 (71298ed)
+## What changed since 2026-12-29 (0e4e01e)
 
-Nothing structural changed since 2026-12-08; 1 file added and 15 changed content.
+- README.md is now also read by tests/test_packaging.py.
+- SECURITY.md is now read by tests/test_packaging.py.
+- site/src/content/docs/handbook/getting-started.md is now read by tests/test_packaging.py.
+- And 3 more new writers and readers of places.
+- 3 files added and 37 changed content, across 5 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request touching 9 paths; on a push touching 9 paths; or by hand. Runs tests/; checks fuzz/ and record_index/.
+1. **CI.** On a pull request touching 9 paths; on a push touching 9 paths; or by hand. Runs tests/; checks record_index/ and fuzz/.
 2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs record_index/__init__.py and tests/; checks record_index/ and fuzz/.
 3. **pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`7 17 * * 5`), Friday at 17:07 UTC; or by hand. Runs no file this map can see.
@@ -68,7 +72,7 @@ Nothing in this repository writes to a tracked place this map can see.
 
 ## Hand-authored
 
-People write .github/, the repository root and site/. The data in docs/ is written by no code this map names; 1 write with a path built at run time may land here.
+People write .github/, the repository root and site/. The data in docs/ is written by no code this map names; 3 writes with paths built at run time may land here.
 
 ## Where to start
 
@@ -79,9 +83,9 @@ Read those in order to follow one import of record_index end to end. This path f
 ## What this map cannot see
 
 - 1 import could not be resolved: `tests/test_packaging.py` imports a path built at run time.
-- 1 write and 1 read use paths built at run time and are not named here.
+- 3 writes and 2 reads use paths built at run time and are not named here.
 - 4 writes go to places this repository does not track, so they are not listed as generated.
-- 7 writes and 3 reads go to a path their caller passes, not to this repository.
+- 5 writes and 4 reads go to a path their caller passes, not to this repository.
 - Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.

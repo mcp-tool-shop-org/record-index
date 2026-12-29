@@ -24,8 +24,9 @@ MODULES = sorted(f for f in os.listdir(PKG) if f.endswith(".py"))
 
 #: Everything the package is allowed to import. All stdlib.
 STDLIB_ALLOWED = {
-    "argparse", "ast", "bisect", "codecs", "contextlib", "datetime", "hashlib", "io", "json", "os",
-    "re", "sqlite3", "sys", "traceback", "unicodedata",
+    "__future__", "argparse", "bisect", "contextlib", "datetime", "hashlib",
+    "io", "json", "os", "re", "sqlite3", "sys", "traceback", "typing",
+    "unicodedata",
 }
 
 
@@ -124,3 +125,63 @@ def test_every_module_compiles(tmp_path):
     for name in MODULES:
         py_compile.compile(os.path.join(PKG, name),
                            cfile=str(tmp_path / (name + "c")), doraise=True)
+
+
+def test_py_typed_marker_exists_and_is_configured():
+    assert os.path.isfile(os.path.join(PKG, "py.typed"))
+    with open(PYPROJECT, "rb") as fh:
+        doc = tomllib.load(fh)
+    pkg_data = doc["tool"]["setuptools"]["package-data"]["record_index"]
+    assert "py.typed" in pkg_data
+
+
+def test_security_md_imports_match_ast_imports():
+    """SECURITY.md's measured stdlib import list must match actual AST imports."""
+    actual = set()
+    for name in MODULES:
+        with open(os.path.join(PKG, name), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for a in node.names:
+                    actual.add(a.name.split(".")[0])
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                actual.add(node.module.split(".")[0])
+    assert actual == STDLIB_ALLOWED
+
+    with open(os.path.join(REPO, "SECURITY.md"), encoding="utf-8") as fh:
+        sec = fh.read()
+    marker = "The full set of modules `record_index/` imports"
+    assert marker in sec
+    after = sec.split(marker, 1)[1]
+    code_block = after.split("```", 2)[1]
+    documented = set(code_block.split())
+    assert documented == actual
+
+
+def test_docs_agree_with_package_version_and_runtime_surfaces():
+    """Guard against documentation drift on version, PyPI status, and symbols."""
+    ver = record_index.__version__
+    for rel in ("README.md", "SECURITY.md", "site/src/site-config.ts",
+                "site/src/content/docs/handbook/index.md",
+                "site/src/content/docs/handbook/getting-started.md"):
+        with open(os.path.join(REPO, rel.replace("/", os.sep)), encoding="utf-8") as fh:
+            body = fh.read()
+        assert ver in body, "%s does not mention version %s" % (rel, ver)
+        assert "not yet on PyPI" not in body.lower(), "%s still claims not on PyPI" % rel
+        assert "nothing has been published to pypi" not in body.lower(), rel
+
+    for rel in ("site/src/site-config.ts",
+                "site/src/content/docs/handbook/known-defects.md"):
+        with open(os.path.join(REPO, rel.replace("/", os.sep)), encoding="utf-8") as fh:
+            body = fh.read()
+        assert "Record.record()" not in body, "%s still contains Record.record() typo" % rel
+
+    with open(
+        os.path.join(REPO, "site", "src", "content", "docs", "handbook",
+                     "verify-and-certificate.md"),
+        encoding="utf-8",
+    ) as fh:
+        vc = fh.read()
+    assert "printed with the word DIAGNOSTIC" not in vc
+    assert "REPORT ONLY" in vc

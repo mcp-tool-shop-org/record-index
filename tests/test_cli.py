@@ -446,3 +446,116 @@ def test_a_rootless_binding_on_a_db_verb_refuses_rather_than_erroring(
     rootless = record_index.Binding(None, alpha.conv)
     rc = C.run_contract(lambda argv: C.main(rootless, argv), ["q", "any term"])
     assert rc == EXIT_REFUSED
+
+
+# ---------------------------------------------------------------------------
+# missing/corrupt databases, --table validation, rootless help, custom hints
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("argv", [
+    ["q", "depth pass"],
+    ["verify"],
+    ["claims"],
+])
+def test_read_verbs_refuse_missing_db_without_creating_file(alpha, tmp_path, capsys, argv):
+    missing = str(tmp_path / "never-created.db")
+    rc = C.main(alpha, argv + ["--db", missing])
+    err = capsys.readouterr().err
+    assert rc == EXIT_USER
+    assert "not found" in err
+    assert "hint:" in err
+    assert not os.path.exists(missing)
+
+
+def test_q_missing_db_exits_user_through_subprocess_without_creating_file(adapter, tmp_path):
+    root, path = adapter("alpha")
+    missing = str(tmp_path / "absent.db")
+    rc, out, err = run(path, ["q", "depth pass", "--db", missing], root)
+    assert rc == EXIT_USER
+    assert "(no rows)" not in out
+    assert "not found" in err
+    assert not os.path.exists(missing)
+
+
+def test_q_directory_as_db_exits_user(alpha, tmp_path, capsys):
+    rc = C.main(alpha, ["q", "depth pass", "--db", str(tmp_path)])
+    assert rc == EXIT_USER
+    assert "not found" in capsys.readouterr().err
+
+
+def test_q_empty_sqlite_file_exits_runtime_through_subprocess(adapter, tmp_path):
+    import sqlite3
+    root, path = adapter("alpha")
+    empty_db = str(tmp_path / "empty.db")
+    sqlite3.connect(empty_db).close()
+    rc, out, err = run(path, ["q", "depth pass", "--db", empty_db], root)
+    assert rc == EXIT_RUNTIME
+    assert "(no rows)" not in out
+    assert "RUNTIME_ERROR" in err
+
+
+def test_q_corrupt_file_exits_runtime_through_subprocess(adapter, tmp_path):
+    root, path = adapter("alpha")
+    corrupt = tmp_path / "corrupt.db"
+    corrupt.write_bytes(b"corrupt non-sqlite bytes")
+    rc, out, err = run(path, ["q", "depth pass", "--db", str(corrupt)], root)
+    assert rc == EXIT_RUNTIME
+    assert "(no rows)" not in out
+    assert "RUNTIME_ERROR" in err
+
+
+def test_q_invalid_table_exits_user_with_choices(alpha, alpha_db, capsys):
+    with pytest.raises(SystemExit) as exc:
+        C.main(alpha, ["q", "depth pass", "--db", alpha_db, "--table", "bogus"])
+    assert exc.value.code == EXIT_USER
+    err = capsys.readouterr().err
+    assert "invalid choice" in err
+    assert "rulings" in err and "prose" in err
+
+
+def test_q_prose_table_is_accepted(alpha, alpha_db, capsys):
+    assert C.main(alpha, ["q", "overview", "--db", alpha_db, "--table", "prose"]) == EXIT_OK
+    capsys.readouterr()
+
+
+def test_rootless_help_has_clean_wording_and_flag_docs(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(str(tmp_path))
+    unbound = record_index.bind(str(tmp_path / "tool.py"))
+    with pytest.raises(SystemExit) as exc:
+        C.main(unbound, ["--help"])
+    assert exc.value.code == EXIT_OK
+    out = capsys.readouterr().out
+    assert "record record" not in out
+    assert "(default  under" not in out
+    assert "maximum rows" in out
+    assert "restrict `q` to one table" in out
+    assert "verb to run" in out
+
+
+def test_run_contract_prints_custom_conventions_hint(capsys):
+    def boom(argv):
+        raise ConventionsError(
+            "bad regex at discovery.ruling_doc",
+            hint="fix the invalid value for discovery.ruling_doc in conventions.json",
+        )
+
+    assert C.run_contract(boom, []) == EXIT_REFUSED
+    err = capsys.readouterr().err
+    assert "fix the invalid value for discovery.ruling_doc" in err
+    assert "full declaration" not in err
+
+
+def test_path_traversal_conventions_exits_refused_through_subprocess(adapter, tmp_path):
+    import io
+    import json
+    root, path = adapter("alpha")
+    cp = os.path.join(root, "docs", "index", "conventions.json")
+    with io.open(cp, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    doc["repo"]["db_rel"] = "../escaped.db"
+    with io.open(cp, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(doc, fh, indent=2, ensure_ascii=False)
+    rc, out, err = run(path, ["build"], root)
+    assert rc != EXIT_OK
+    assert "repo.db_rel" in err
+    assert not (tmp_path / "escaped.db").exists()

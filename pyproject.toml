@@ -37,16 +37,25 @@ Source = "https://github.com/mcp-tool-shop-org/record-index"
 [tool.setuptools]
 packages = ["record_index"]
 
+[tool.setuptools.package-data]
+record_index = ["py.typed"]
+
 [dependency-groups]
 build = [
     "build>=1.2",
 ]
 dev = [
     {include-group = "build"},
+    "mypy>=1.14",
     "pytest>=8.0",
     "pytest-cov>=5.0",
     "ruff>=0.8.0",
 ]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
 
 [tool.ruff]
 target-version = "py311"

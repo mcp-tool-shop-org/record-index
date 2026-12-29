@@ -6,7 +6,7 @@
   <img src="https://raw.githubusercontent.com/mcp-tool-shop-org/record-index/main/docs/assets/logo-wide.png" alt="record-index — query the record instead of reading it" width="820">
 </p>
 
-# 
+# record-index
 
 <p align="center">
   <a href="https://github.com/mcp-tool-shop-org/record-index/actions/workflows/ci.yml"><img src="https://github.com/mcp-tool-shop-org/record-index/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -25,10 +25,11 @@ rather than the six hundred it would have skimmed.
 The markdown stays canonical. The index is derived, regenerated on every fold, gated by a
 four-leg `verify`, and **wrong by definition the day it is hand-edited**.
 
-## Status — extracted, tested, not yet on PyPI
+## Status — v0.1.2 on PyPI
 
-*(This section read "SCAFFOLD ONLY — no tool code is in this repo yet" until 2026-08-11,
-which the extraction landing falsified. Corrected in place.)*
+**On PyPI as `0.1.2`** (`pip install record-index`), published via OIDC Trusted Publishing
+(`release.yml` fires on `v*` tag pushes and manual `workflow_dispatch`; nothing publishes on
+regular pushes).
 
 **The extraction landed.** The package is on `main`, gated on the way in by byte-identity
 with facet's in-tree build (19/19) and **zero row-level differences** on the same corpus.
@@ -37,26 +38,20 @@ in-tree lines became a declaration plus an adapter with ~140 of its tests exerci
 package through it, and [armature](https://github.com/mcp-tool-shop-org/armature), whose
 own index seeded 15/15 with 47 rulings.
 
-**The package carries its own suite: 455 checks** across all ten modules, run in CI on
-Python 3.11 and 3.13, built on two fixture record-repos that disagree on every declarable
-axis — markers, corpus roots, arc rules, verdict vocabulary, header forms — so a wrong
-implementation has somewhere to become visible. **Dependencies: none.** Stdlib only
-(`sqlite3` + `re` + `json`), and that is a declared property, not an accident.
+**The package carries its own suite** across all ten modules, run in CI on Python 3.11 and
+3.13 (with `ruff`, strict `mypy`, and `pytest -W error`), built on two fixture record-repos
+that disagree on every declarable axis — markers, corpus roots, arc rules, verdict
+vocabulary, header forms — so a wrong implementation has somewhere to become visible.
+**Dependencies: none.** Stdlib only (`sqlite3` + `re` + `json`), and that is a declared
+property, not an accident.
 
 **Five defects are known, reproduced, and pinned in-tree as `xfail(strict=True)` tests**
 rather than hidden: `verify()` doubles its diagnostic counts (gating legs unaffected); the
 claim-arc pattern assumes `E`-numbered arcs; the sub-ruling locator is not derived from the
-declared header form; four declaration fields cannot be declared honestly empty; and — found
-by facet's clean-venv release gate after 0.1.0 shipped — a rootless `Binding` reaching
-`db_default()` exits `2` RUNTIME_ERROR where the exit-code contract promises `4` REFUSED
-with the run-from-a-checkout message. None breaks the two current consumers (facet's
-adapter carries its own `db_default`); all five are queued for 0.1.1. *(This paragraph said
-"four" from 0.1.0's release until 2026-08-11, same day — corrected in place when the fifth
-was found.)*
-
-**On PyPI as 0.1.0** via OIDC Trusted Publishing (`release.yml` fires on a GitHub release;
-nothing publishes on push). *(This line said "not yet on PyPI" until the v0.1.0 release,
-2026-08-11.)*
+declared header form; four declaration fields cannot be declared honestly empty; and a
+rootless `Binding` reaching `db_default()` exits `2` RUNTIME_ERROR where the exit-code
+contract promises `4` REFUSED with the run-from-a-checkout message. None breaks the two
+current consumers (facet's adapter carries its own `db_default`).
 
 ## Where this comes from
 

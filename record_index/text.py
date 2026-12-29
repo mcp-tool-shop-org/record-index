@@ -5,82 +5,96 @@ each was run against a second record repo unchanged. The dash class, the ISO
 date, the markdown heading and list shapes, the stopword list and the GitHub
 slug algorithm are conventions of markdown and of English, not of any record.
 """
+from __future__ import annotations
+
 import re
 import unicodedata
+from typing import Sequence
 
 from .mechanism import DEFAULT
 
 #: em dash, en dash, hyphen - a record's prose uses all three, and a class that
 #: tolerates only one silently loses rows written with the others.
-DASH = "[—–-]"
+DASH: str = "[—–-]"
 
-BOLD_LEAD = re.compile(r"^\*\*")
-DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})")
-SECTION_HDR = re.compile(r"^(#{2,3}) +(.*)$")
-NUM_RULE = re.compile(r"^(\d+)\. +\*\*")
-LIST_ITEM = re.compile(r"^(?:\d+\.|[-*]) +")
-LIST_LAW = re.compile(r"^(?:\d+\.|[-*]) +\*\*")
-RELEASED_RE = re.compile(r"^## \[\d+\.\d+\.\d+\]")
-AMBIGUOUS_SUFFIX = re.compile(r"\+\s*the\s+close|\bso far\b|\bat least\b|\bor so\b")
-COMMIT_RE = re.compile(r"`([0-9a-f]{7,40})`")
+BOLD_LEAD: re.Pattern[str] = re.compile(r"^\*\*")
+DATE_RE: re.Pattern[str] = re.compile(r"(\d{4}-\d{2}-\d{2})")
+SECTION_HDR: re.Pattern[str] = re.compile(r"^(#{2,3}) +(.*)$")
+NUM_RULE: re.Pattern[str] = re.compile(r"^(\d+)\. +\*\*")
+LIST_ITEM: re.Pattern[str] = re.compile(r"^(?:\d+\.|[-*]) +")
+LIST_LAW: re.Pattern[str] = re.compile(r"^(?:\d+\.|[-*]) +\*\*")
+RELEASED_RE: re.Pattern[str] = re.compile(r"^## \[\d+\.\d+\.\d+\]")
+AMBIGUOUS_SUFFIX: re.Pattern[str] = re.compile(
+    r"\+\s*the\s+close|\bso far\b|\bat least\b|\bor so\b"
+)
+COMMIT_RE: re.Pattern[str] = re.compile(r"`([0-9a-f]{7,40})`")
+
+# Precompiled patterns for hot text-normalization and tokenization paths.
+_WS_RE: re.Pattern[str] = re.compile(r"\s+")
+_CODE_SPAN_RE: re.Pattern[str] = re.compile(r"`([^`]*)`")
+_BOLD_RE: re.Pattern[str] = re.compile(r"\*\*([^*]*)\*\*")
+_ITALIC_RE: re.Pattern[str] = re.compile(r"\*([^*]*)\*")
+_LINK_RE: re.Pattern[str] = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+_SLUG_STRIP_RE: re.Pattern[str] = re.compile(r"[^\w\s-]", flags=re.UNICODE)
+WORD_RE: re.Pattern[str] = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.'-]*")
 
 #: Ordinary English function words. Measured on a real corpus before they were
 #: removed: "the" appeared in 94.9% of indexed rows, "is" in 77.9%, "not" in
 #: 62.2%, so an OR query carrying them matches nearly everything and the
 #: discriminating term is one weak signal among many. GENERIC by construction -
 #: not derived from any question in any seeded set.
-STOPWORDS = frozenset("""
+STOPWORDS: frozenset[str] = frozenset("""
 a an and are as at be been but by can did do does for from had has have how i if in
 into is it its of on or our so than that the their them then there these they this
 to was we were what when where which who why will with would you your not no nor
 """.split())
 
 
-def one_line(text, limit=None):
+def one_line(text: str, limit: int | None = None) -> str:
     """Collapse to a single line. Holdings are quoted in query output."""
     limit = DEFAULT.ONE_LINE_LIMIT if limit is None else limit
     if limit <= 0:
         return ""
-    t = re.sub(r"\s+", " ", text).strip()
+    t = _WS_RE.sub(" ", text).strip()
     t = t.strip(" .")
     if len(t) > limit:
         t = t[: limit - 1].rstrip() + "…"
     return t
 
 
-def strip_md(text):
+def strip_md(text: str) -> str:
     """Remove the markup that would otherwise be indexed as words."""
-    t = text
-    t = re.sub(r"`([^`]*)`", r"\1", t)
-    t = re.sub(r"\*\*([^*]*)\*\*", r"\1", t)
-    t = re.sub(r"\*([^*]*)\*", r"\1", t)
-    t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)
-    t = t.replace(">", " ")
-    return t
+    t = _CODE_SPAN_RE.sub(r"\1", text)
+    t = _BOLD_RE.sub(r"\1", t)
+    t = _ITALIC_RE.sub(r"\1", t)
+    t = _LINK_RE.sub(r"\1", t)
+    return t.replace(">", " ")
 
 
-def github_slug(heading):
+def github_slug(heading: str) -> str:
     """GitHub's heading anchor algorithm, for `#`-headings only."""
     s = unicodedata.normalize("NFKD", heading)
     s = strip_md(s).strip().lower()
-    s = re.sub(r"[^\w\s-]", "", s, flags=re.UNICODE)
-    s = re.sub(r"\s+", "-", s)
-    return s
+    s = _SLUG_STRIP_RE.sub("", s)
+    return _WS_RE.sub("-", s)
 
 
-def find_date(text):
+def find_date(text: str) -> str | None:
     m = DATE_RE.search(text)
     return m.group(1) if m else None
 
 
-def paragraphs(block_lines, start_line):
+def paragraphs(
+    block_lines: Sequence[str],
+    start_line: int,
+) -> list[tuple[int, list[str]]]:
     """Split a run of lines into (start_line_number, [lines]) paragraphs.
 
     A paragraph boundary is a blank line. This is the discriminator that keeps a
     wrapped `**word**` mid-sentence from being read as a bold-lead heading.
     """
-    out = []
-    cur = []
+    out: list[tuple[int, list[str]]] = []
+    cur: list[str] = []
     cur_start = start_line
     for i, ln in enumerate(block_lines):
         if ln.strip() == "":
@@ -97,7 +111,7 @@ def paragraphs(block_lines, start_line):
     return out
 
 
-def bold_lead_title(par_lines):
+def bold_lead_title(par_lines: Sequence[str]) -> tuple[str | None, str | None]:
     """Return (title, rest) for a paragraph opening with `**`, else (None, None).
 
     The bold run may span several wrapped lines, so the closing `**` is searched
@@ -113,7 +127,7 @@ def bold_lead_title(par_lines):
     return text[2:end], text[end + 2:]
 
 
-def list_items(par):
+def list_items(par: list[str]) -> list[list[str]]:
     """Split a paragraph wherever a list item OPENS IN BOLD - the law shape.
 
     Two properties of a law corpus make a plain blank-line splitter lose most of
@@ -127,7 +141,8 @@ def list_items(par):
     """
     if not any(LIST_LAW.match(ln) for ln in par):
         return [par]
-    out, cur = [], []
+    out: list[list[str]] = []
+    cur: list[str] = []
     for ln in par:
         if LIST_LAW.match(ln) and cur:
             out.append(cur)
@@ -139,19 +154,18 @@ def list_items(par):
     return out
 
 
-def fts_terms(phrase):
+def fts_terms(phrase: str) -> list[str]:
     """Content words of a query phrase, lowercased, stopwords dropped."""
-    words = [w.lower() for w in re.findall(r"[A-Za-z0-9_][A-Za-z0-9_.'-]*", phrase)
-             if len(w) > 1]
+    words = [w.lower() for w in WORD_RE.findall(phrase) if len(w) > 1]
     kept = [w for w in words if w not in STOPWORDS]
     return kept or words          # never return an empty query
 
 
-def fts_or(phrase):
+def fts_or(phrase: str) -> str:
     return " OR ".join('"%s"' % w for w in fts_terms(phrase))
 
 
-def artifact_pattern(extensions):
+def artifact_pattern(extensions: Sequence[str]) -> re.Pattern[str]:
     """The path-shaped-token pattern, over a DECLARED extension set.
 
     A record writes Windows paths with backslashes and shell fragments with
@@ -174,7 +188,10 @@ def artifact_pattern(extensions):
         r"\.(?:" + alternation + r"))(?![\w])")
 
 
-def supersede_patterns(verbs, objects=("Ruling", "Amendment")):
+def supersede_patterns(
+    verbs: Sequence[str],
+    objects: Sequence[str] = ("Ruling", "Amendment"),
+) -> tuple[re.Pattern[str], re.Pattern[str]]:
     """(explicit, title-form) correction patterns over DECLARED verbs.
 
     Conservative by design: a phrase these do not match is under-counted, never

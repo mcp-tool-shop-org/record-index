@@ -307,3 +307,93 @@ def test_an_untouched_corpus_is_not_stale(staged):
 def test_the_certificate_path_is_the_db_path_plus_the_suffix(tmp_path):
     assert CERT.cert_path(str(tmp_path / "x.db")) == \
         str(tmp_path / "x.db") + CERT.CERT_SUFFIX
+
+
+def test_build_and_certify_runs_two_builds_not_three(staged, monkeypatch):
+    root, b, db = staged()
+    calls = 0
+    orig_build = I.build
+
+    def counting_build(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return orig_build(*args, **kwargs)
+
+    monkeypatch.setattr(I, "build", counting_build)
+    doc = CERT.build_and_certify(b, db)
+    assert doc["state"] == "PASSED"
+    assert calls == 2
+
+
+def test_build_and_certify_failure_preserves_prior_db_and_cert_and_stdout(staged, monkeypatch):
+    root, b, db = staged()
+    CERT.build_and_certify(b, db)
+    with open(db, "rb") as fh:
+        before_db = fh.read()
+    with open(CERT.cert_path(db), "rb") as fh:
+        before_cert = fh.read()
+    before_stdout = sys.stdout
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("injected verify failure")
+
+    monkeypatch.setattr(I, "verify", boom)
+    with pytest.raises(RuntimeError, match="injected verify failure"):
+        CERT.build_and_certify(b, db)
+
+    assert sys.stdout is before_stdout
+    with open(db, "rb") as fh:
+        assert fh.read() == before_db
+    with open(CERT.cert_path(db), "rb") as fh:
+        assert fh.read() == before_cert
+    leftovers = [p for p in os.listdir(os.path.dirname(db)) if ".stage." in p]
+    assert leftovers == []
+
+
+def test_build_and_certify_captures_manifest_before_build_for_stale_detection(
+        staged, monkeypatch):
+    """Editing a markdown file after snapshot capture starts must make health()
+    report STALE naming the edited file."""
+    root, b, db = staged()
+    orig_build = I.build
+
+    def edit_during_build(rec, path, *args, **kwargs):
+        result = orig_build(rec, path, *args, **kwargs)
+        with io.open(os.path.join(root, "CLAUDE.md"), "a", encoding="utf-8",
+                     newline="\n") as fh:
+            fh.write("\nEdited concurrently after snapshot capture.\n")
+        return result
+
+    monkeypatch.setattr(I, "build", edit_during_build)
+    CERT.build_and_certify(b, db)
+    h = CERT.health(b, db)
+    assert h["state"] == "STALE"
+    assert "CLAUDE.md" in h["moved"]
+
+
+def test_concurrent_build_and_certify_produces_valid_transcripts(staged, tmp_path):
+    import threading
+
+    root, b, _ = staged()
+    docs = []
+    errors = []
+
+    def worker(idx):
+        try:
+            p = str(tmp_path / ("t%d" % idx) / "alpha.db")
+            docs.append(CERT.build_and_certify(b, p))
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(i,)) for i in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+    assert not errors
+    assert len(docs) == 3
+    for doc in docs:
+        assert doc["state"] == "PASSED"
+        non_empty = [ln for ln in doc["transcript"] if ln.strip()]
+        assert non_empty[-1] == "VERIFY PASSED - all four legs"

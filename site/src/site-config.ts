@@ -18,7 +18,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://github.com/mcp-tool-shop-org" style="color:var(--color-muted);text-decoration:underline">mcp-tool-shop-org</a>. Counters on this page are dated; the repo carries the live ones.',
 
   hero: {
-    badge: '455 checks · 2 consumers · stdlib only · 4 known defects, pinned',
+    badge: 'v0.1.2 on PyPI · 2 consumers · stdlib only · 5 known defects, pinned',
     headline: 'Query the record',
     headlineAccent: 'instead of reading it.',
     description:
@@ -67,13 +67,13 @@ export const config: DefaultSiteConfig = {
       id: 'numbers',
       title: 'The numbers, as measured',
       subtitle:
-        'Measured on 2026-08-11 against the tree at that date, not estimated. Where something has not happened, the row says so rather than being left off.',
-      columns: ['Counter', 'As of 2026-08-11'],
+        'Measured against package v0.1.2, not estimated. Where a defect remains open, the row says so rather than leaving it off.',
+      columns: ['Counter', 'Measured (v0.1.2)'],
       rows: [
-        ['Checks in the suite', '455 — 451 passing, 4 pinned as xfail(strict=True)'],
+        ['Package version', '0.1.2 — published on PyPI via OIDC Trusted Publishing (`v*` tags and `workflow_dispatch`)'],
         [
           'Interpreters in CI',
-          '3.11 and 3.13 — the floor requires-python declares and the ceiling the classifiers claim, and nothing between them',
+          '3.11 and 3.13 — the floor requires-python declares and the ceiling the classifiers claim, with ruff, strict mypy, and pytest -W error',
         ],
         [
           'Runtime dependencies',
@@ -89,11 +89,7 @@ export const config: DefaultSiteConfig = {
           'Consumers',
           '2 — facet, whose ~2,462 in-tree lines became a declaration plus an adapter, and armature, whose own index seeded 15/15 with 47 rulings',
         ],
-        ['Known defects', '4, reproduced and pinned in-tree as strict-xfail tests rather than hidden'],
-        [
-          'On PyPI',
-          'Not yet. release.yml publishes via OIDC Trusted Publishing when a GitHub release is created; nothing publishes on push',
-        ],
+        ['Known defects', '5, reproduced and pinned in-tree as strict-xfail tests rather than hidden'],
       ],
     },
 
@@ -128,7 +124,7 @@ export const config: DefaultSiteConfig = {
       id: 'verify',
       title: 'Four legs, and a certificate that names the bytes',
       subtitle:
-        'Legs 1–4 gate; the declaration audit and the vocabulary report are printed with the word DIAGNOSTIC on them, because which unrecognised inputs matter is a judgement about a record and not a property of one.',
+        'Legs 1–4 gate; the declaration audit and the vocabulary report are labelled REPORT ONLY, because which unrecognised inputs matter is a judgement about a record and not a property of one.',
       features: [
         {
           title: '1 — Determinism',
@@ -162,13 +158,13 @@ export const config: DefaultSiteConfig = {
       id: 'not-solved',
       title: 'What is not solved',
       subtitle:
-        'Four defects, each reproduced and pinned in the suite as an xfail(strict=True) test — which means the day one is fixed, the suite fails until this page and that test are both updated. None affects the two current consumers. A page that only lists wins is not a status report.',
+        'Five defects, each reproduced and pinned in the suite as an xfail(strict=True) test — which means the day one is fixed, the suite fails until this page and that test are both updated. None affects the two current consumers. A page that only lists wins is not a status report.',
       columns: ['Defect', 'Measured', 'Where'],
       rows: [
         [
           'verify() reports its diagnostic counts twice',
           'On alpha, one build reports verdicts 4/3, artifact kinds 5/1, law paid_for_by 2/1, experiment status 2/1, phenomenon markers 1/2, ruling headers 6/0, 8 total unrecognised and 1 declaration finding. The transcript reports 8/6, 10/2, 4/2, 4/2, 2/4, 12/0, 16, and the same finding listed twice — exactly double, every row.',
-          'index.py — Record.record() hands back a fresh Record per call precisely so counters do not accumulate, but verify() passes one Record to both of leg 1\'s builds. The accumulation is in the two REPORT-ONLY sections; every gating leg reads the database and is unaffected, and the run still exits 0.',
+          'index.py — Binding.record() hands back a fresh Record per call precisely so counters do not accumulate, but verify() passes one Record to both of leg 1\'s builds. The accumulation is in the two REPORT-ONLY sections; every gating leg reads the database and is unaffected, and the run still exits 0.',
         ],
         [
           'The claim-arc pattern assumes E-numbered arcs',
@@ -184,6 +180,11 @@ export const config: DefaultSiteConfig = {
           'Four fields refuse declared-emptiness',
           'sweep.current_state_dirs, sweep.historical_dirs, headers.handoff and vocabularies.supersede_verbs are not in MAY_BE_EMPTY, so a repo whose honest answer is "none" cannot say so — the loader refuses []. Both fixture repos carry a directory they would otherwise not have, for exactly this reason.',
           'conventions.py — the file\'s own law is that declaring a corpus empty is a statement where omitting the key is not, and MAY_BE_EMPTY grants that to 21 fields. These four are outside it.',
+        ],
+        [
+          'A rootless Binding on a db verb exits 2, not 4',
+          'Constructing a Binding with root=None and invoking a db verb with no --db and no $DB_ENV raises TypeError in Binding.db_default(), exiting RUNTIME_ERROR (2) where the exit-code contract promises REFUSED (4).',
+          '__init__.py / cli.py — pinned strict-xfail in tests/test_cli.py.',
         ],
       ],
     },

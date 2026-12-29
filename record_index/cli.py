@@ -17,24 +17,35 @@ FOUR IS ONE CODE, NOT TWO, deliberately: a failing verify and a fired ANDON both
 mean the tool worked and the answer is no. Splitting 4 later is additive and
 cheap; merging two codes later is not.
 """
+from __future__ import annotations
+
 import argparse
 import os
-import sqlite3
 import sys
 import traceback
+from typing import Callable, NoReturn, Sequence
 
-from . import RootNotFound
+from . import Binding, RootNotFound
 from .conventions import ConventionsError
-from .index import (EXIT_OK, EXIT_REFUSED, EXIT_RUNTIME, EXIT_USER,
-                    survivable_stdout)
+from .index import (
+    EXIT_OK,
+    EXIT_REFUSED,
+    EXIT_RUNTIME,
+    EXIT_USER,
+    FTS_TABLES,
+    open_readonly,
+    survivable_stdout,
+)
 from .text import one_line
 
-DEBUG_HELP = ("on failure, print the traceback as well as the structured error. "
-              "PRESENTATION ONLY - it changes nothing about what runs, skips no "
-              "gate, and no check consults it")
+DEBUG_HELP: str = (
+    "on failure, print the traceback as well as the structured error. "
+    "PRESENTATION ONLY - it changes nothing about what runs, skips no "
+    "gate, and no check consults it"
+)
 
 
-def prog_name():
+def prog_name() -> str:
     """The command the operator actually typed.
 
     Derived from argv rather than hardcoded: a source checkout says
@@ -53,26 +64,26 @@ class ContractParser(argparse.ArgumentParser):
     success onto a failure code.
     """
 
-    def error(self, message):
+    def error(self, message: str) -> NoReturn:
         self.print_usage(sys.stderr)
         sys.stderr.write("%s: error: %s\n" % (self.prog, message))
         raise SystemExit(EXIT_USER)
 
 
-def user_error(message, hint):
+def user_error(message: str, hint: str) -> int:
     sys.stderr.write("%s: error: %s\n" % (prog_name(), message))
     sys.stderr.write("  hint: %s\n" % hint)
     return EXIT_USER
 
 
-def debug_requested(argv=None):
+def debug_requested(argv: Sequence[str] | None = None) -> bool:
     """Whether --debug was asked for. Read from argv rather than from parsed
     arguments, because the failures this governs include ones raised before a
     parse completes."""
     return "--debug" in (sys.argv[1:] if argv is None else list(argv))
 
 
-def _report_failure(kind, exc, debug, hint):
+def _report_failure(kind: str, exc: BaseException, debug: bool, hint: str) -> None:
     if debug:
         traceback.print_exc()
     sys.stderr.write(
@@ -81,7 +92,11 @@ def _report_failure(kind, exc, debug, hint):
            exc.__class__.__name__, hint))
 
 
-def run_contract(fn, argv=None, db_env="RECORD_INDEX_DB"):
+def run_contract(
+    fn: Callable[[Sequence[str] | None], int],
+    argv: Sequence[str] | None = None,
+    db_env: str = "RECORD_INDEX_DB",
+) -> int:
     """Run a console script's body under the exit-code contract.
 
     THIS WRAPS main() ITSELF, not the `__main__` guard: an installed console
@@ -108,9 +123,10 @@ def run_contract(fn, argv=None, db_env="RECORD_INDEX_DB"):
     except ConventionsError as exc:
         _report_failure(
             "REFUSED", exc, debug,
-            "conventions are a full declaration - state the missing field in "
-            "the repo's own conventions.json. This tool ships no default for "
-            "what a document MEANS")
+            exc.hint or (
+                "conventions are a full declaration - state the missing field in "
+                "the repo's own conventions.json. This tool ships no default for "
+                "what a document MEANS"))
         return EXIT_REFUSED
     except RootNotFound as exc:
         _report_failure(
@@ -118,7 +134,7 @@ def run_contract(fn, argv=None, db_env="RECORD_INDEX_DB"):
             "run this from inside a checkout of the record it serves, or pass "
             "--db (or set $%s) to work against an index directly" % db_env)
         return EXIT_REFUSED
-    except Exception as exc:                                  # noqa: BLE001
+    except Exception as exc:
         _report_failure(
             "RUNTIME_ERROR", exc, debug,
             "the traceback is above" if debug else
@@ -126,24 +142,61 @@ def run_contract(fn, argv=None, db_env="RECORD_INDEX_DB"):
         return EXIT_RUNTIME
 
 
-def main(binding, argv=None, description=None):
+def _missing_db_error(db_path: str, db_env: str) -> int:
+    return user_error(
+        "index database not found: %s" % db_path,
+        "run `%s build` first, or pass `--db <path>` (or set $%s)"
+        % (prog_name(), db_env),
+    )
+
+
+def main(
+    binding: Binding,
+    argv: Sequence[str] | None = None,
+    description: str | None = None,
+) -> int:
     """The verb surface: build, verify, q, claims."""
     survivable_stdout()
     conv = binding.conv
-    ap = ContractParser(
-        description=description
-        or "the derived SQLite+FTS5 index over the %s record" % conv.name)
-    ap.add_argument("verb", choices=["build", "verify", "q", "claims"])
+    if description:
+        desc = description
+    elif str(conv.name).strip().lower() == "record":
+        desc = "the derived SQLite+FTS5 index over the record"
+    else:
+        desc = "the derived SQLite+FTS5 index over the %s record" % conv.name
+
+    if conv.db_rel:
+        db_help = (
+            "the index to work against (default %s under the record's root, or $%s)"
+            % (conv.db_rel, conv.db_env)
+        )
+    else:
+        db_help = "the index to work against (or set $%s)" % conv.db_env
+
+    ap = ContractParser(description=desc)
+    ap.add_argument(
+        "verb",
+        choices=["build", "verify", "q", "claims"],
+        help="verb to run: build, verify, q, or claims",
+    )
     ap.add_argument("term", nargs="?", default=None, help="query term for `q`")
     # DEFAULT None, RESOLVED BELOW. A default evaluated at parser construction
     # names a path that cannot exist on an installed command, and `q` then fails
     # with sqlite's "unable to open database file" rather than with anything a
     # reader could act on.
-    ap.add_argument("--db", default=None,
-                    help="the index to work against (default %s under the "
-                         "record's root, or $%s)" % (conv.db_rel, conv.db_env))
-    ap.add_argument("--limit", type=int, default=8)
-    ap.add_argument("--table", default=None, help="restrict `q` to one table")
+    ap.add_argument("--db", default=None, help=db_help)
+    ap.add_argument(
+        "--limit",
+        type=int,
+        default=8,
+        help="maximum rows printed by `q` (default %(default)s)",
+    )
+    ap.add_argument(
+        "--table",
+        default=None,
+        choices=FTS_TABLES,
+        help="restrict `q` to one table (%s)" % ", ".join(FTS_TABLES),
+    )
     ap.add_argument("--debug", action="store_true", help=DEBUG_HELP)
     args = ap.parse_args(argv)
 
@@ -157,13 +210,19 @@ def main(binding, argv=None, description=None):
         binding.build(args.db)
         return EXIT_OK
     if args.verb == "verify":
+        if not os.path.isfile(args.db):
+            return _missing_db_error(args.db, conv.db_env)
         return binding.verify(args.db)
     if args.verb == "claims":
+        if not os.path.isfile(args.db):
+            return _missing_db_error(args.db, conv.db_env)
         return binding.claims(args.db)
     if not args.term:
         return user_error("q needs a term",
                           "%s q <term> [--table T] [--limit N]" % prog_name())
-    con = sqlite3.connect(args.db)
+    if not os.path.isfile(args.db):
+        return _missing_db_error(args.db, conv.db_env)
+    con = open_readonly(args.db)
     try:
         rows = binding.query(con, args.term, limit=args.limit * 6)
     finally:

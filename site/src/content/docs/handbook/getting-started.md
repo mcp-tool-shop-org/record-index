@@ -11,23 +11,22 @@ sidebar:
 pip install record-index
 ```
 
-⚑ **Not yet, as of 2026-08-11.** The package is on `main` and tested in CI, and nothing has
-been published to PyPI. `release.yml` publishes via OIDC Trusted Publishing when a GitHub
-release is created; nothing publishes on push. Until that release exists, the working path
-is the source:
+`record-index` `0.1.2` is published on PyPI via OIDC Trusted Publishing (`release.yml`
+fires on `v*` tag pushes and manual `workflow_dispatch`; nothing publishes on regular
+pushes). To install from source for development:
 
 ```bash
 git clone https://github.com/mcp-tool-shop-org/record-index
 cd record-index
-pip install -e .
-python -m pytest tests -q     # 451 passed, 4 xfailed
+uv sync --locked
+uv run --no-sync python -m pytest tests -q -W error
 ```
 
 Python **3.11 or newer**. **No dependencies** — the index is `sqlite3` + `re` + `json`, all
 standard library. That is a declared property rather than an accident: a consuming repo
 installs one package and inherits no transitive surface, and the suite asserts it from both
 ends — once against the project metadata, once by walking every module's import statements
-against an allow-list of thirteen stdlib names.
+against an allow-list of fifteen stdlib names.
 
 ## 1 — Declare what your documents mean
 
@@ -130,13 +129,19 @@ The adapter exposes four verbs:
 ```bash
 python tools/beta_index.py build
 python tools/beta_index.py verify
-python tools/beta_index.py q "dangling pointers"
+python tools/beta_index.py q "dangling pointers" [--table TABLE] [--limit N]
 python tools/beta_index.py claims
 ```
 
-`--db` selects the index to work against; `$BETA_INDEX_DB` (whatever you declared as
-`repo.db_env`) does the same. Precedence: an explicit `--db` wins over the env var, which
-wins over the record's own tracked index.
+- `--db <path>` selects the index to work against; `$BETA_INDEX_DB` (whatever you declared
+  as `repo.db_env`) does the same. Precedence: an explicit `--db` wins over the env var,
+  which wins over the record's own tracked index.
+- `--table <name>` restricts `q` to one of the eight FTS tables (`rulings`, `laws`,
+  `experiments`, `handoffs`, `artifacts`, `phenomena`, `decisions`, `prose`); unknown table
+  names exit `1` (`EXIT_USER`).
+- `--limit <N>` caps the number of rows printed by `q` (default `8`).
+- `--debug` prints tracebacks alongside structured errors without changing exit codes or
+  skipping gates.
 
 From Python, the same verbs hang off the binding:
 
