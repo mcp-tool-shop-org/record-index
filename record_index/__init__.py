@@ -39,7 +39,7 @@ __all__ = [
     "RootNotFound", "is_record_root", "resolve_root", "Binding", "bind",
 ]
 
-__version__: str = "0.1.2"
+__version__: str = "0.1.3"
 
 CONVENTIONS_REL: str = "docs/index/conventions.json"
 
