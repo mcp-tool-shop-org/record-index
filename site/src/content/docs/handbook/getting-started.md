@@ -11,7 +11,7 @@ sidebar:
 pip install record-index
 ```
 
-`record-index` `0.1.2` is published on PyPI via OIDC Trusted Publishing (`release.yml`
+`record-index` `0.1.3` is published on PyPI via OIDC Trusted Publishing (`release.yml`
 fires on `v*` tag pushes and manual `workflow_dispatch`; nothing publishes on regular
 pushes). To install from source for development:
 

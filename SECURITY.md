@@ -15,9 +15,9 @@ the commands are given so you can re-run them.
 
 | Version | Supported |
 |---------|-----------|
-| `0.1.2` / `main` | Yes — current release on PyPI |
+| `0.1.3` / `main` | Yes — current release on PyPI |
 
-`0.1.2` is published on PyPI via OIDC Trusted Publishing (`release.yml` fires on `v*` tag
+`0.1.3` is published on PyPI via OIDC Trusted Publishing (`release.yml` fires on `v*` tag
 pushes and manual `workflow_dispatch`); see [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## Reporting a vulnerability
