@@ -153,16 +153,12 @@ def test_an_empty_ruling_header_list_refuses(alpha_doc):
     _set(alpha_doc, "headers.ruling", [])
     with pytest.raises(ConventionsError) as exc:
         Conventions(alpha_doc)
-    assert "headers.ruling" in str(exc.value)
+    assert "headers.ruling is empty" in str(exc.value)
+    assert "declaration error rather than an empty table" in str(exc.value)
 
 
-def test_the_named_ruling_header_refusal_is_reached_only_by_a_non_list_falsy(
-        alpha_doc):
-    """MEASURED. `headers.ruling` is outside MAY_BE_EMPTY, so `[]` is caught by
-    the generic empty check and the named message below it never fires for the
-    case it was written for. It IS reachable, by a falsy value the generic
-    check's membership test does not recognise - which is what this pins, so
-    that neither branch is silently lost."""
+def test_the_named_ruling_header_refusal_is_reached_by_falsy_values(alpha_doc):
+    """Both `[]` and other falsy values reach the dedicated headers.ruling message."""
     _set(alpha_doc, "headers.ruling", 0)
     with pytest.raises(ConventionsError) as exc:
         Conventions(alpha_doc)
@@ -348,3 +344,95 @@ def test_the_underscore_prefixed_notes_are_ignored_by_the_loader(alpha_doc):
     assert any(k.startswith("_") for k in alpha_doc)
     conv = Conventions(copy.deepcopy(alpha_doc))
     assert not any(k.startswith("_") for k in vars(conv) if k != "_validate")
+
+
+# ---------------------------------------------------------------------------
+# compile error context, hints, SQL allowlist, and path validation
+# ---------------------------------------------------------------------------
+
+def test_compile_errors_preserve_field_name_and_source_path(alpha_doc, tmp_path):
+    _set(alpha_doc, "discovery.ruling_doc", "[unclosed")
+    p = tmp_path / "bad.json"
+    p.write_text(json.dumps(alpha_doc), encoding="utf-8")
+    with pytest.raises(ConventionsError) as exc:
+        load(str(p))
+    msg = str(exc.value)
+    assert "discovery.ruling_doc" in msg
+    assert str(p) in msg
+    assert exc.value.hint and "discovery.ruling_doc" in exc.value.hint
+
+
+def test_category_specific_hints_distinguish_failure_causes(alpha_doc, tmp_path):
+    missing = str(tmp_path / "missing.json")
+    with pytest.raises(ConventionsError) as e_miss:
+        load(missing)
+    assert e_miss.value.hint and missing in e_miss.value.hint
+
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{broken", encoding="utf-8")
+    with pytest.raises(ConventionsError) as e_json:
+        load(str(bad_json))
+    assert e_json.value.hint and "JSON syntax" in e_json.value.hint
+
+    alpha_doc["schema"] = "wrong/1"
+    with pytest.raises(ConventionsError) as e_schema:
+        Conventions(alpha_doc)
+    assert e_schema.value.hint and CONVENTIONS_SCHEMA in e_schema.value.hint
+
+
+def test_parse_count_where_accepts_valid_predicates():
+    from record_index.conventions import parse_count_where
+
+    sql, params = parse_count_where("rulings", "arc='E01' AND kind='ruling'")
+    assert sql == "SELECT COUNT(*) FROM rulings WHERE arc = ? AND kind = ?"
+    assert params == ("E01", "ruling")
+
+    sql2, params2 = parse_count_where("handoffs", "superseded=0 AND commits IS NOT NULL")
+    assert sql2 == "SELECT COUNT(*) FROM handoffs WHERE superseded = ? AND commits IS NOT NULL"
+    assert params2 == (0,)
+
+    sql3, params3 = parse_count_where("rulings", "holding='a''b AND c'")
+    assert sql3 == "SELECT COUNT(*) FROM rulings WHERE holding = ?"
+    assert params3 == ("a'b AND c",)
+
+
+@pytest.mark.parametrize("table,where", [
+    ("unknown_tbl", "arc='E01'"),
+    ("rulings; DROP TABLE rulings", "arc='E01'"),
+    ("rulings", "nonexistent='E01'"),
+    ("rulings", "arc='E01' OR 1=1"),
+    ("rulings", "arc='E01'; DELETE FROM rulings"),
+    ("rulings", "arc='E01' UNION SELECT 1"),
+    ("rulings", "arc='E01' -- comment"),
+    ("rulings", "arc='unterminated"),
+    ("rulings", ""),
+])
+def test_count_checks_rejects_disallowed_tables_and_sql_injection(alpha_doc, table, where):
+    alpha_doc["verify"]["count_checks"] = [
+        ["bad check", "CLAUDE.md", "^#", table, where]
+    ]
+    with pytest.raises(ConventionsError):
+        Conventions(alpha_doc)
+
+
+@pytest.mark.parametrize("field,bad_value", [
+    ("repo.db_rel", "../escape.db"),
+    ("repo.db_rel", "/etc/passwd"),
+    ("repo.db_rel", "C:\\Windows\\system.db"),
+    ("repo.db_rel", "docs/index/bad\x00.db"),
+    ("markers", ["CLAUDE.md", "../outside"]),
+    ("corpora.experiments_dir", "../../outside"),
+    ("corpora.record_roots", ["../outside"]),
+    ("corpora.law_files", ["/abs/CLAUDE.md"]),
+    ("corpora.prose_files", ["docs/../../secret.md"]),
+    ("corpora.profile_files", ["../profiles/p.json"]),
+    ("corpora.experiments_table", "../INDEX.md"),
+    ("discovery.topical_ruling_files", [["E01", "../escape.md"]]),
+    ("verify.count_checks", [["bad", "../escape.md", "^#", "rulings", "arc='E01'"]]),
+    ("verify.seeded", [["q", "p", ["../escape.md", None]]]),
+])
+def test_conventions_rejects_path_traversal_and_absolute_paths(alpha_doc, field, bad_value):
+    _set(alpha_doc, field, bad_value)
+    with pytest.raises(ConventionsError) as exc:
+        Conventions(alpha_doc)
+    assert field in str(exc.value)

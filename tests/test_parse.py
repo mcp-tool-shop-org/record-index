@@ -672,3 +672,57 @@ def test_a_declared_sub_ruling_marker_produces_a_findable_locator(
         assert r["locator"] in src, (
             "locator %r is not in the file; the declared marker is %r"
             % (r["locator"], rec.conv.sub_ruling_re.pattern))
+
+
+def test_parse_experiments_records_exact_line_and_locator_for_bare_and_linked_rows(
+        alpha, copy_fixture):
+    root = copy_fixture("alpha")
+    idx_path = os.path.join(root, "docs", "experiments", "INDEX.md")
+    with io.open(idx_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(
+            "# Experiments\n\n"
+            "| ID | Question | Status |\n"
+            "| --- | --- | --- |\n"
+            "| [E01](E01-ruling.md) | linked question | RULED |\n"
+            "| E02 | bare question | ACCEPTED |\n"
+        )
+    rec = Record(root, alpha.conv)
+    rows = {r["id"]: r for r in rec.parse_experiments()}
+    assert rows["E01"]["line"] == 5
+    assert rows["E01"]["locator"] == "| [E01](E01-ruling.md) | linked question"
+    assert rows["E02"]["line"] == 6
+    assert rows["E02"]["locator"] == "| E02 | bare question | ACCEPTED |"
+
+
+def test_parse_decisions_reads_profile_once_and_preserves_line_numbers(
+        alpha, copy_fixture, monkeypatch):
+    from collections import Counter
+
+    root = copy_fixture("alpha")
+    prof_path = os.path.join(root, "profiles", "character.json")
+    with io.open(prof_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps({
+            "name": "hero",
+            "_still_suspended": {"alpha_key": "SUSPENDED: waiting"},
+            "tools": {
+                "render": {
+                    "_note": "marker",
+                    "views": {"value": 8, "why": "DECIDED: fixed", "from": "E01"},
+                }
+            },
+        }, indent=2))
+
+    reads = Counter()
+    orig_open = io.open
+
+    def counting_open(path, *args, **kwargs):
+        if str(path).endswith("character.json"):
+            reads[str(path)] += 1
+        return orig_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(io, "open", counting_open)
+    rec = Record(root, alpha.conv)
+    rows = {(r["tool"], r["key"]): r for r in rec.parse_decisions()}
+    assert sum(reads.values()) == 1
+    assert rows[("_still_suspended", "alpha_key")]["line"] > 0
+    assert rows[("render", "views")]["line"] > 0

@@ -77,14 +77,17 @@ jobs:
         if: matrix.python-version == '3.13'
         run: npx --yes @dogfood-lab/atlas@1.28.0 check
 
-      # Tooling (pytest, pytest-cov, ruff) lives in PEP 735 [dependency-groups]
-      # rather than [project] dependencies/extras so the runtime dependency list
-      # in package metadata stays empty.
+      # Tooling (mypy, pytest, pytest-cov, ruff) lives in PEP 735
+      # [dependency-groups] rather than [project] dependencies/extras so the
+      # runtime dependency list in package metadata stays empty.
       - name: Install locked environment
         run: uv sync --locked --python ${{ matrix.python-version }}
 
       - name: Lint with ruff
         run: uv run --no-sync ruff check .
+
+      - name: Typecheck with mypy
+        run: uv run --no-sync mypy record_index
 
       - name: Show what is installed
         run: uv pip list

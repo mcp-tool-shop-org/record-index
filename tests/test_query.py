@@ -161,3 +161,57 @@ def test_the_bindings_query_carries_the_bindings_mechanism(alpha, alpha_conv,
         assert len(alpha.query(con, "ruling record arc", limit=8)) > 1
     finally:
         con.close()
+
+
+# ---------------------------------------------------------------------------
+# read-only opening and error propagation
+# ---------------------------------------------------------------------------
+
+def test_open_readonly_refuses_missing_file_without_creating_it(tmp_path):
+    missing = str(tmp_path / "does-not-exist.db")
+    with pytest.raises(FileNotFoundError):
+        I.open_readonly(missing)
+    assert not (tmp_path / "does-not-exist.db").exists()
+
+
+def test_open_readonly_rejects_writes(alpha_db):
+    con = I.open_readonly(alpha_db)
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            con.execute("CREATE TABLE should_fail (x INT)")
+    finally:
+        con.close()
+
+
+def test_query_propagates_missing_fts_table_error(tmp_path):
+    empty_db = str(tmp_path / "empty.db")
+    con = sqlite3.connect(empty_db)
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            I.query(con, "depth pass")
+    finally:
+        con.close()
+
+
+def test_query_propagates_corrupt_database_error(tmp_path):
+    corrupt = tmp_path / "corrupt.db"
+    corrupt.write_bytes(b"not a sqlite file at all")
+    con = I.open_readonly(str(corrupt))
+    try:
+        with pytest.raises(sqlite3.DatabaseError):
+            I.query(con, "depth pass")
+    finally:
+        con.close()
+
+
+def test_query_propagates_locked_database_error(alpha_db):
+    writer = sqlite3.connect(alpha_db, isolation_level=None)
+    reader = sqlite3.connect(alpha_db, timeout=0.05)
+    try:
+        writer.execute("BEGIN EXCLUSIVE")
+        with pytest.raises(sqlite3.OperationalError):
+            I.query(reader, "depth pass")
+    finally:
+        writer.execute("ROLLBACK")
+        writer.close()
+        reader.close()

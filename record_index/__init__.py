@@ -13,31 +13,48 @@ in the working directory. A resolver that cannot find a corpus REFUSES and
 returns None rather than a plausible-looking directory - a fallback there only
 moves the failure one caller downstream.
 """
-import os
+from __future__ import annotations
 
-from .conventions import Conventions, ConventionsError, load  # noqa: F401
-from .mechanism import DEFAULT, Mechanism                      # noqa: F401
-from .parse import Record                                      # noqa: F401
+import os
+import sqlite3
+from typing import Any, Callable, Sequence, TextIO
+
 from . import claims as _claims
 from . import index as _index
 from . import text as _text
+from .conventions import (
+    Conventions,
+    ConventionsError,
+    contain_path,
+    load,
+    validate_rel_path,
+)
+from .mechanism import DEFAULT, Mechanism
+from .parse import Record
 
-__version__ = "0.1.2"
+__all__ = [
+    "__version__", "CONVENTIONS_REL",
+    "EXIT_OK", "EXIT_USER", "EXIT_RUNTIME", "EXIT_PARTIAL", "EXIT_REFUSED",
+    "Conventions", "ConventionsError", "load", "DEFAULT", "Mechanism", "Record",
+    "RootNotFound", "is_record_root", "resolve_root", "Binding", "bind",
+]
 
-CONVENTIONS_REL = "docs/index/conventions.json"
+__version__: str = "0.1.2"
 
-EXIT_OK = _index.EXIT_OK
-EXIT_USER = _index.EXIT_USER
-EXIT_RUNTIME = _index.EXIT_RUNTIME
-EXIT_PARTIAL = _index.EXIT_PARTIAL
-EXIT_REFUSED = _index.EXIT_REFUSED
+CONVENTIONS_REL: str = "docs/index/conventions.json"
+
+EXIT_OK: int = _index.EXIT_OK
+EXIT_USER: int = _index.EXIT_USER
+EXIT_RUNTIME: int = _index.EXIT_RUNTIME
+EXIT_PARTIAL: int = _index.EXIT_PARTIAL
+EXIT_REFUSED: int = _index.EXIT_REFUSED
 
 
 class RootNotFound(Exception):
     """No candidate directory contained the record. A refusal, not a defect."""
 
 
-def is_record_root(path, markers):
+def is_record_root(path: str | None, markers: Sequence[str]) -> bool:
     """Does this directory contain the record. The property, not a proxy.
 
     TWO markers, not one, and the second is not decoration: `CLAUDE.md` alone is
@@ -51,7 +68,11 @@ def is_record_root(path, markers):
                for m in markers)
 
 
-def resolve_root(here, markers, candidates=None):
+def resolve_root(
+    here: str,
+    markers: Sequence[str],
+    candidates: Sequence[str] | None = None,
+) -> str | None:
     """The first candidate that contains the record, or None.
 
     The declared search order, most specific first: the directory this module's
@@ -68,17 +89,42 @@ def resolve_root(here, markers, candidates=None):
     return None
 
 
-class Binding(object):
+class _UnboundConventions:
+    """What an adapter has before a corpus is found: its own identity, nothing
+    about any document.
+
+    Every field that describes a DOCUMENT raises; the three that describe the
+    COMMAND do not. That split is the whole point - see `bind`.
+    """
+
+    def __init__(self, name: str, db_rel: str, db_env: str) -> None:
+        self.name: str = name
+        self.db_rel: str = db_rel
+        self.db_env: str = db_env
+
+    def __getattr__(self, item: str) -> Any:
+        raise RootNotFound(
+            "no record corpus is bound, so nothing is declared about %r. Run "
+            "this from inside a checkout of the record it serves, or pass --db "
+            "to work against an index directly." % item)
+
+
+class Binding:
     """One repo's root + declaration + tuning, and the verbs bound to them."""
 
-    def __init__(self, root, conventions, mechanism=None):
-        self._root = root
-        self._root_provider = None
-        self.conv = conventions
-        self.mech = mechanism or DEFAULT
+    def __init__(
+        self,
+        root: str | None,
+        conventions: Conventions | _UnboundConventions,
+        mechanism: Mechanism | None = None,
+    ) -> None:
+        self._root: str | None = root
+        self._root_provider: Callable[[], str | None] | None = None
+        self.conv: Any = conventions
+        self.mech: Mechanism = mechanism or DEFAULT
 
     @property
-    def root(self):
+    def root(self) -> str | None:
         """The record root, READ THROUGH A PROVIDER on every access.
 
         ⚑ Not captured, and the reason is a real one that a first draft of this
@@ -94,12 +140,12 @@ class Binding(object):
             return self._root_provider()
         return self._root
 
-    def set_root_provider(self, fn):
+    def set_root_provider(self, fn: Callable[[], str | None]) -> Binding:
         """Bind the root to a callable - typically an adapter's module global."""
         self._root_provider = fn
         return self
 
-    def record(self):
+    def record(self) -> Record:
         """A FRESH Record per call.
 
         Deliberate: a Record carries this build's findings and vocabulary
@@ -107,24 +153,58 @@ class Binding(object):
         would accumulate counts across builds - which is the module-level
         accumulator defect this extraction inherited and did not carry forward.
         """
-        return Record(self.root, self.conv, self.mech)
+        return Record(self.root, self.conv, self.mech)  # type: ignore[arg-type]
 
-    def build(self, db_path, quiet=False, rec=None):
+    def build(
+        self,
+        db_path: str,
+        quiet: bool = False,
+        rec: Record | None = None,
+    ) -> dict[str, int]:
         return _index.build(rec or self.record(), db_path, quiet=quiet)
 
-    def verify(self, db_path, top_n=3):
-        return _index.verify(self.record(), db_path, top_n=top_n)
+    def verify(
+        self,
+        db_path: str,
+        top_n: int = 3,
+        *,
+        stream: _index._TextWriter | TextIO | None = None,
+        first_build_path: str | None = None,
+    ) -> int:
+        return _index.verify(
+            self.record(),
+            db_path,
+            top_n=top_n,
+            stream=stream,
+            first_build_path=first_build_path,
+        )
 
-    def claims(self, db_path):
+    def claims(self, db_path: str) -> int:
         return _claims.claims(self.record(), db_path)
 
-    def query(self, con, phrase, limit=8):
+    def query(
+        self,
+        con: sqlite3.Connection,
+        phrase: str,
+        limit: int = 8,
+    ) -> list[_index.QueryRow]:
         return _index.query(con, phrase, limit=limit, mech=self.mech)
 
-    def db_default(self):
-        return os.path.join(self.root, self.conv.db_rel.replace("/", os.sep))
+    def db_default(self) -> str:
+        root = self.root
+        if root is None:
+            raise TypeError(
+                "expected str, bytes or os.PathLike object, not NoneType"
+            )
+        return contain_path(
+            root,
+            self.conv.db_rel,
+            field="repo.db_rel",
+            allow_dot=False,
+            preserve_join=True,
+        )
 
-    def exports(self):
+    def exports(self) -> dict[str, Any]:
         """The module-level names a consuming adapter re-exports.
 
         Named explicitly rather than by `dir()` sweep: an adapter's surface is a
@@ -224,26 +304,15 @@ class Binding(object):
         }
 
 
-class _UnboundConventions(object):
-    """What an adapter has before a corpus is found: its own identity, nothing
-    about any document.
-
-    Every field that describes a DOCUMENT raises; the three that describe the
-    COMMAND do not. That split is the whole point - see `bind`.
-    """
-
-    def __init__(self, name, db_rel, db_env):
-        self.name, self.db_rel, self.db_env = name, db_rel, db_env
-
-    def __getattr__(self, item):
-        raise RootNotFound(
-            "no record corpus is bound, so nothing is declared about %r. Run "
-            "this from inside a checkout of the record it serves, or pass --db "
-            "to work against an index directly." % item)
-
-
-def bind(adapter_file, conventions_rel=CONVENTIONS_REL, mechanism=None,
-         root=None, name=None, db_rel=None, db_env=None):
+def bind(
+    adapter_file: str,
+    conventions_rel: str = CONVENTIONS_REL,
+    mechanism: Mechanism | None = None,
+    root: str | None = None,
+    name: str | None = None,
+    db_rel: str | None = None,
+    db_env: str | None = None,
+) -> Binding:
     """Resolve a record root and load its declaration.
 
     `adapter_file` is the consuming module's `__file__`; its parent directory's
@@ -263,17 +332,32 @@ def bind(adapter_file, conventions_rel=CONVENTIONS_REL, mechanism=None,
     that actually needs a document, and the fallback identity the caller passes
     keeps the command surface alive until then.
     """
+    validate_rel_path(conventions_rel, "conventions_rel")
     here = os.path.dirname(os.path.abspath(adapter_file))
-    probe = os.path.join(here, os.pardir, conventions_rel.replace("/", os.sep))
-    markers = ("CLAUDE.md",)
+    parent_dir = os.path.dirname(here)
+    probe = os.path.join(parent_dir, conventions_rel.replace("/", os.sep))
+    markers: Sequence[str] = ("CLAUDE.md",)
     if os.path.exists(probe):
+        contain_path(parent_dir, conventions_rel, field="conventions_rel", allow_dot=False)
         markers = load(probe).markers
     if root is None:
         root = resolve_root(here, markers)
     if root is None:
-        return Binding(None,
-                       _UnboundConventions(name or "record", db_rel or "",
-                                           db_env or "RECORD_INDEX_DB"),
-                       mechanism)
-    conv = load(os.path.join(root, conventions_rel.replace("/", os.sep)))
+        return Binding(
+            None,
+            _UnboundConventions(
+                name or "record",
+                db_rel or "",
+                db_env or "RECORD_INDEX_DB",
+            ),
+            mechanism,
+        )
+    conv_path = contain_path(
+        root,
+        conventions_rel,
+        field="conventions_rel",
+        allow_dot=False,
+        preserve_join=True,
+    )
+    conv = load(conv_path)
     return Binding(root, conv, mechanism)

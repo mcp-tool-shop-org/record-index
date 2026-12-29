@@ -20,67 +20,246 @@ caller:
   * `experiment` is derived beside `arc` - grouping beside identity;
   * every vocabulary counts what it did not recognise.
 """
+from __future__ import annotations
+
 import io
 import json
 import os
 import re
 from bisect import bisect_right
 from contextlib import contextmanager
+from typing import Any, Iterable, Iterator, NotRequired, Sequence, TypedDict
 
 from . import text as T
-from .mechanism import DEFAULT
-from .vocab import (VocabReport, PROBE_ARTIFACT, PROBE_PHENOMENON,
-                    PROBE_RULING_HEADER, PROBE_VERDICT)
+from .conventions import Conventions, contain_path
+from .mechanism import DEFAULT, Mechanism
+from .vocab import (
+    PROBE_ARTIFACT,
+    PROBE_PHENOMENON,
+    PROBE_RULING_HEADER,
+    PROBE_VERDICT,
+    VocabReport,
+)
 
 
-class Record(object):
+class RulingRow(TypedDict):
+    arc: str
+    experiment: str | None
+    number: str
+    parent: str | None
+    kind: str
+    date: str | None
+    holding: str
+    body: str
+    file: str
+    anchor: str
+    locator: str
+    line: int
+    sort_num: int
+    sort_letter: str
+    supersedes: NotRequired[str | None]
+    superseded_by: NotRequired[str | None]
+
+
+class LawRow(TypedDict):
+    statement: str
+    kind: str
+    section: str
+    paid_for_by: str | None
+    body: str
+    file: str
+    anchor: str
+    locator: str
+    line: int
+
+
+class ExperimentRow(TypedDict):
+    id: str
+    question: str | None
+    status: str
+    verdict: str | None
+    spec_file: str | None
+    report_file: str | None
+    body: str
+    file: str
+    anchor: str
+    locator: str
+    line: int
+
+
+class HandoffRow(TypedDict):
+    arc: str
+    experiment: str | None
+    number: int
+    date: str | None
+    outcome: str
+    commits: str | None
+    superseded: int
+    body: str
+    file: str
+    anchor: str
+    locator: str
+    line: int
+
+
+class ArtifactRow(TypedDict):
+    path: str
+    kind: str
+    status: str | None
+    mentions: int
+    provenance_ruling: str | None
+    body: str
+    file: str
+    anchor: str
+    locator: str
+    line: int
+
+
+class PhenomenonRow(TypedDict):
+    name: str
+    marker: str
+    statement: str
+    instances: str
+    body: str
+    file: str
+    anchor: str
+    locator: str
+    line: int
+
+
+class DecisionRow(TypedDict):
+    subject: str
+    tool: str
+    key: str
+    value: str
+    status: str
+    ruling: str | None
+    why: str | None
+    body: str
+    file: str
+    anchor: str
+    locator: str
+    line: int
+
+
+class ProseRow(TypedDict):
+    title: str
+    body: str
+    file: str
+    anchor: str
+    locator: str
+    line: int
+
+
+_EXP_ROW_RE: re.Pattern[str] = re.compile(
+    r"^\| \[?(E\d\d)\]?(?:\([^)]*\))? \| (.*?) \| (.*?) \|\s*$"
+)
+_DASH_PREFIX_RE: re.Pattern[str] = re.compile(r"^\s*" + T.DASH + r"\s*")
+_PAREN_DASH_PREFIX_RE: re.Pattern[str] = re.compile(
+    r"^\(([^)]*)\)\s*" + T.DASH + r"\s*"
+)
+_SUB_CLOSURE_PREFIX_RE: re.Pattern[str] = re.compile(r"^\d+[a-z]-[A-Z-]+\s*:?\s*")
+_SUB_RULING_PREFIX_RE: re.Pattern[str] = re.compile(
+    r"^\d+[a-z]\s*" + T.DASH + r"\s*"
+)
+_E_TOKEN_RE: re.Pattern[str] = re.compile(r"\bE\d\d\b")
+_PROBE_VERDICT_RE: re.Pattern[str] = re.compile(PROBE_VERDICT)
+_PROBE_PHENOMENON_RE: re.Pattern[str] = re.compile(PROBE_PHENOMENON)
+_JSON_KEY_RE: re.Pattern[str] = re.compile(r'"((?:[^"\\]|\\.)*)"\s*:')
+_UNSET: object = object()
+
+
+class Record:
     """One record repo: its root, its declaration, its tuning, its findings."""
 
-    def __init__(self, root, conventions, mechanism=None):
-        self.root = root
-        self.conv = conventions
-        self.mech = mechanism or DEFAULT
-        self.vocab = VocabReport()
-        self.corpus_findings = []      # declared-but-absent / undeclared-but-present
-        self.skipped_crossrefs = []    # per-Record, never module-level
-        self.artifact_re = T.artifact_pattern(self.conv.artifact_extensions)
+    CLASS_LABEL: re.Pattern[str] = re.compile(
+        r"^([A-Z][A-Z0-9 /_-]{3,44})(?=[:,.(—-]|\s+-\s)"
+    )
+
+    def __init__(
+        self,
+        root: str,
+        conventions: Conventions,
+        mechanism: Mechanism | None = None,
+    ) -> None:
+        self.root: str = root
+        self.conv: Conventions = conventions
+        self.mech: Mechanism = mechanism or DEFAULT
+        self.vocab: VocabReport = VocabReport()
+        self.corpus_findings: list[tuple[str, str, str]] = []
+        self.skipped_crossrefs: list[tuple[str, int, str]] = []
+        self.artifact_re: re.Pattern[str] = T.artifact_pattern(
+            self.conv.artifact_extensions
+        )
         self.supersede_re, self.supersede_title_re = T.supersede_patterns(
-            self.conv.supersede_verbs)
+            self.conv.supersede_verbs
+        )
+        self._verdict_res: list[tuple[str, re.Pattern[str]]] = [
+            (w, re.compile(r"\b%s\b" % re.escape(w))) for w in self.conv.verdicts
+        ]
+        self._verdicts_set: frozenset[str] = frozenset(self.conv.verdicts)
+        self._status_word_res: list[tuple[str, re.Pattern[str]]] = [
+            (name, re.compile(pat)) for name, pat in self.conv.status_words
+        ]
+        self._phenomenon_marker_res: list[tuple[str, re.Pattern[str]]] = [
+            (name, re.compile(pat)) for name, pat in self.conv.phenomenon_markers
+        ]
+        self._spec_fragment_res: list[re.Pattern[str]] = [
+            re.compile(frag) for frag in self.conv.spec_file_fragments
+        ]
+        self._sources: dict[str, str] | None = None
+        self._raw_sources: dict[str, bytes] | None = None
 
     # -- reading ------------------------------------------------------------
 
-    def path(self, rel):
-        return os.path.join(self.root, rel.replace("/", os.sep))
+    def path(self, rel: str) -> str:
+        return contain_path(self.root, rel, preserve_join=True)
 
-    def exists(self, rel):
+    def exists(self, rel: str) -> bool:
         return os.path.exists(self.path(rel))
 
-    _sources = None
-
     @contextmanager
-    def snapshot_reads(self):
-        """Share text across parsers, never across determinism builds."""
-        previous, self._sources = self._sources, {}
+    def snapshot_reads(self) -> Iterator[None]:
+        """Share text and raw bytes across parsers, never across determinism builds."""
+        if self._sources is not None:
+            yield
+            return
+        self._sources = {}
+        self._raw_sources = {}
         try:
             yield
         finally:
-            self._sources = previous
+            self._sources = None
+            self._raw_sources = None
 
-    def read(self, rel):
+    def read_bytes(self, rel: str) -> bytes:
+        if self._raw_sources is not None and rel in self._raw_sources:
+            return self._raw_sources[rel]
+        with io.open(self.path(rel), "rb") as fh:
+            raw = fh.read()
+        if self._raw_sources is not None:
+            self._raw_sources[rel] = raw
+        return raw
+
+    def read(self, rel: str) -> str:
         if self._sources is not None and rel in self._sources:
             return self._sources[rel]
-        with io.open(self.path(rel), encoding="utf-8") as fh:
-            text = fh.read().replace("\r\n", "\n")
+        if self._raw_sources is not None:
+            raw = self.read_bytes(rel)
+            text = raw.decode("utf-8").replace("\r\n", "\n")
+        else:
+            with io.open(self.path(rel), encoding="utf-8") as fh:
+                text = fh.read().replace("\r\n", "\n")
         if self._sources is not None:
             self._sources[rel] = text
         return text
 
-    def lines_of(self, rel):
+    def lines_of(self, rel: str) -> list[str]:
         return self.read(rel).split("\n")
 
-    def declared_files(self, rels, what):
+    def declared_files(self, rels: Sequence[str], what: str) -> list[str]:
         """Declared paths that exist. Absent ones become findings, not raises."""
-        out = []
+        out: list[str] = []
         for rel in rels:
             if self.exists(rel):
                 out.append(rel)
@@ -91,16 +270,23 @@ class Record(object):
 
     # -- discovery ----------------------------------------------------------
 
-    def _experiment_dir_files(self):
+    def _experiment_dir_files(self) -> list[str]:
         d = self.path(self.conv.experiments_dir)
         if not os.path.isdir(d):
             self.corpus_findings.append(
                 ("declared-but-absent", "corpora.experiments_dir",
                  self.conv.experiments_dir))
             return []
-        return sorted(os.listdir(d))
+        entries = sorted(os.listdir(d))
+        for fn in entries:
+            contain_path(
+                self.root,
+                self.conv.experiments_dir + "/" + fn,
+                field="corpora.experiments_dir",
+            )
+        return entries
 
-    def ruling_documents(self):
+    def ruling_documents(self) -> list[tuple[str, str | None, str]]:
         """(arc, experiment, path) for every ruling document, sorted.
 
         ⚑ `arc` is IDENTITY and stays stem-derived; `experiment` is GROUPING and
@@ -108,7 +294,7 @@ class Record(object):
         prefix alone, two of facet's ruling documents merge and collide on seven
         primary keys. The schema carries both rather than picking one.
         """
-        out = []
+        out: list[tuple[str, str | None, str]] = []
         for fn in self._experiment_dir_files():
             if not self.conv.ruling_doc_re.match(fn):
                 continue
@@ -117,9 +303,9 @@ class Record(object):
                         self.conv.experiments_dir + "/" + fn))
         return out
 
-    def handoff_documents(self):
+    def handoff_documents(self) -> list[tuple[str, str | None, str]]:
         """(arc, experiment, path) for every kickoff document, sorted."""
-        out = []
+        out: list[tuple[str, str | None, str]] = []
         for fn in self._experiment_dir_files():
             if not self.conv.kickoff_doc_re.match(fn):
                 continue
@@ -128,7 +314,10 @@ class Record(object):
                         self.conv.experiments_dir + "/" + fn))
         return out
 
-    def assert_no_undiscovered_handoffs(self, discovered):
+    def assert_no_undiscovered_handoffs(
+        self,
+        discovered: Sequence[tuple[str, str | None, str]],
+    ) -> None:
         """THE INVERSE GUARD: a parsed handoff row in an UNDISCOVERED file fails.
 
         A discovery rule that only reports what it found cannot report what it
@@ -137,7 +326,7 @@ class Record(object):
         asserts: a gate deleted by `python -O` is not a gate.
         """
         known = {rel for _, _, rel in discovered}
-        stray = []
+        stray: list[str] = []
         for fn in self._experiment_dir_files():
             rel = self.conv.experiments_dir + "/" + fn
             if not fn.endswith(".md") or rel in known:
@@ -154,9 +343,26 @@ class Record(object):
                 % (len(stray), self.conv.kickoff_doc_re.pattern,
                    "\n  ".join(stray)))
 
-    def record_markdown(self):
+    def _walk_markdown(self, base: str, field: str) -> list[str]:
+        out: list[str] = []
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames.sort()
+            for dn in dirnames:
+                dp = os.path.join(dirpath, dn)
+                if os.path.islink(dp):
+                    drel = os.path.relpath(dp, self.root).replace("\\", "/")
+                    contain_path(self.root, drel, field=field)
+            for fn in sorted(filenames):
+                if fn.endswith(".md"):
+                    p = os.path.join(dirpath, fn)
+                    rel = os.path.relpath(p, self.root).replace("\\", "/")
+                    contain_path(self.root, rel, field=field)
+                    out.append(rel)
+        return out
+
+    def record_markdown(self) -> list[str]:
         """Every markdown file of the record, by a sorted walk."""
-        out = []
+        out: list[str] = []
         for rel in self.conv.record_top_files:
             if self.exists(rel):
                 out.append(rel)
@@ -169,16 +375,10 @@ class Record(object):
                 self.corpus_findings.append(
                     ("declared-but-absent", "corpora.record_roots", root))
                 continue
-            for dirpath, dirnames, filenames in os.walk(base):
-                dirnames.sort()
-                for fn in sorted(filenames):
-                    if fn.endswith(".md"):
-                        p = os.path.join(dirpath, fn)
-                        out.append(os.path.relpath(p, self.root)
-                                   .replace("\\", "/"))
+            out.extend(self._walk_markdown(base, "corpora.record_roots"))
         return sorted(set(out))
 
-    def sweep_markdown(self):
+    def sweep_markdown(self) -> list[str]:
         """Every markdown file the claims sweep reads. A superset of the above."""
         out = list(self.record_markdown())
         for rel in self.conv.sweep_extra_files:
@@ -188,18 +388,16 @@ class Record(object):
             base = self.path(root)
             if not os.path.isdir(base):
                 continue
-            for dirpath, dirnames, filenames in os.walk(base):
-                dirnames.sort()
-                for fn in sorted(filenames):
-                    if fn.endswith(".md"):
-                        p = os.path.join(dirpath, fn)
-                        out.append(os.path.relpath(p, self.root)
-                                   .replace("\\", "/"))
+            out.extend(self._walk_markdown(base, "corpora.sweep_extra_dirs"))
         return sorted(set(out))
 
     # -- rulings ------------------------------------------------------------
 
-    def _header_blocks(self, ls, patterns):
+    def _header_blocks(
+        self,
+        ls: Sequence[str],
+        patterns: Sequence[re.Pattern[str]],
+    ) -> Iterator[tuple[re.Match[str], int, list[str]]]:
         """(match, line_no, body) for every header any pattern matches.
 
         Patterns are a LIST. Hits from all of them are merged and sorted by line,
@@ -207,7 +405,7 @@ class Record(object):
         both. Every pattern's contract is the same: group(1) is the number,
         group(2) is the tail.
         """
-        hits = []
+        hits: list[tuple[int, re.Match[str]]] = []
         for i, ln in enumerate(ls):
             for pat in patterns:
                 m = pat.match(ln)
@@ -220,9 +418,14 @@ class Record(object):
                 if ls[j].startswith("## "):
                     end = j
                     break
-            yield m, i, ls[i + 1:end]
+            yield m, i, list(ls[i + 1:end])
 
-    def _count_header_vocab(self, rel, ls, patterns):
+    def _count_header_vocab(
+        self,
+        rel: str,
+        ls: Sequence[str],
+        patterns: Sequence[re.Pattern[str]],
+    ) -> None:
         """Headings that LOOK numbered but no declared pattern reads.
 
         ⚑ This is the counter that would have caught a second record's
@@ -238,8 +441,8 @@ class Record(object):
             else:
                 v.miss(ln.strip()[:56], "%s:%d" % (rel, i + 1))
 
-    def parse_rulings(self):
-        rows = []
+    def parse_rulings(self) -> list[RulingRow]:
+        rows: list[RulingRow] = []
         for arc, experiment, rel in self.ruling_documents():
             ls = self.lines_of(rel)
             self._count_header_vocab(rel, ls, self.conv.ruling_hdrs)
@@ -257,14 +460,22 @@ class Record(object):
                                  r["kind"]))
         return rows
 
-    def _parse_numbered(self, arc, experiment, rel, ls, patterns, kind, label):
-        out = []
+    def _parse_numbered(
+        self,
+        arc: str,
+        experiment: str | None,
+        rel: str,
+        ls: Sequence[str],
+        patterns: Sequence[re.Pattern[str]],
+        kind: str,
+        label: str,
+    ) -> list[RulingRow]:
+        out: list[RulingRow] = []
         for m, i, body in self._header_blocks(ls, patterns):
             num = m.group(1) or "1"     # a first addendum may carry no digit
             tail = m.group(2)
-            title = re.sub(r"^\s*" + T.DASH + r"\s*", "", tail).strip()
-            title = re.sub(r"^\(([^)]*)\)\s*" + T.DASH + r"\s*", "",
-                           title).strip()
+            title = _DASH_PREFIX_RE.sub("", tail).strip()
+            title = _PAREN_DASH_PREFIX_RE.sub("", title).strip()
             anchor = "%s %s" % (label, num)
             subs = self._parse_subs(arc, experiment, rel, num, kind, body,
                                     i + 1, T.find_date(m.group(0)))
@@ -272,35 +483,55 @@ class Record(object):
             # own row, so including their text makes the parent compete with its
             # own children and dilutes bm25's length normalisation for both.
             own = _minus_sub_paragraphs(body, i + 1, subs)
-            out.append(dict(
-                arc=arc, experiment=experiment, number=num, parent=None,
-                kind=kind,
-                date=T.find_date(m.group(0)) or T.find_date("\n".join(body[:6])),
-                holding=T.one_line(T.strip_md(title)) or T.one_line(T.strip_md(tail)),
-                body=T.strip_md(own),
-                file=rel, anchor=anchor, locator=ls[i].rstrip(), line=i + 1,
-                sort_num=int(num), sort_letter="",
-            ))
+            out.append({
+                "arc": arc,
+                "experiment": experiment,
+                "number": num,
+                "parent": None,
+                "kind": kind,
+                "date": T.find_date(m.group(0)) or T.find_date("\n".join(body[:6])),
+                "holding": (T.one_line(T.strip_md(title))
+                            or T.one_line(T.strip_md(tail))),
+                "body": T.strip_md(own),
+                "file": rel,
+                "anchor": anchor,
+                "locator": ls[i].rstrip(),
+                "line": i + 1,
+                "sort_num": int(num),
+                "sort_letter": "",
+            })
             out.extend(subs)
         return out
 
-    def _parse_subs(self, arc, experiment, rel, parent_num, parent_kind, body,
-                    body_start, parent_date):
-        out = []
+    def _parse_subs(
+        self,
+        arc: str,
+        experiment: str | None,
+        rel: str,
+        parent_num: str,
+        parent_kind: str,
+        body: Sequence[str],
+        body_start: int,
+        parent_date: str | None,
+    ) -> list[RulingRow]:
+        out: list[RulingRow] = []
         for start, par in T.paragraphs(body, body_start):
             first = par[0]
             m = self.conv.sub_ruling_re.match(first)
             closure = None if m else self.conv.sub_closure_re.match(first)
-            if not m and not closure:
+            if m is not None:
+                g = m
+            elif closure is not None:
+                g = closure
+            else:
                 continue
-            g = m or closure
             num, letter = g.group(1), g.group(2)
             if num != parent_num:
                 # a lettered marker numbered for a DIFFERENT ruling is a
                 # cross-reference opening a paragraph, not this ruling's own sub.
                 self.skipped_crossrefs.append((rel, start + 1, first[:70]))
                 continue
-            title, rest = T.bold_lead_title(par)
+            title, _rest = T.bold_lead_title(par)
             if title is None:
                 continue
             if closure:
@@ -309,45 +540,65 @@ class Record(object):
                 anchor = "Ruling %s%s%s" % (num, letter, suffix)
                 locator = "**%s%s%s" % (num, letter, suffix)
                 kind = "sub-%s-closure" % parent_kind
-                title = re.sub(r"^\d+[a-z]-[A-Z-]+\s*:?\s*", "", title)
+                title = _SUB_CLOSURE_PREFIX_RE.sub("", title)
             else:
                 number = num + letter
                 anchor = "Ruling %s%s" % (num, letter)
                 locator = "**%s%s " % (num, letter)
                 kind = "sub-" + parent_kind
-                title = re.sub(r"^\d+[a-z]\s*" + T.DASH + r"\s*", "", title)
-            out.append(dict(
-                arc=arc, experiment=experiment, number=number, parent=num,
-                kind=kind,
-                date=(T.find_date(g.group(0)) or T.find_date(title)
-                      or parent_date),
-                holding=T.one_line(T.strip_md(title)),
-                body=T.strip_md("\n".join(par)),
-                file=rel, anchor=anchor, locator=locator, line=start + 1,
-                sort_num=int(num), sort_letter=letter,
-            ))
+                title = _SUB_RULING_PREFIX_RE.sub("", title)
+            out.append({
+                "arc": arc,
+                "experiment": experiment,
+                "number": number,
+                "parent": num,
+                "kind": kind,
+                "date": (T.find_date(g.group(0)) or T.find_date(title)
+                         or parent_date),
+                "holding": T.one_line(T.strip_md(title)),
+                "body": T.strip_md("\n".join(par)),
+                "file": rel,
+                "anchor": anchor,
+                "locator": locator,
+                "line": start + 1,
+                "sort_num": int(num),
+                "sort_letter": letter,
+            })
         return out
 
-    def _parse_amendments(self, arc, experiment, rel, ls):
-        out = []
+    def _parse_amendments(
+        self,
+        arc: str,
+        experiment: str | None,
+        rel: str,
+        ls: Sequence[str],
+    ) -> list[RulingRow]:
+        out: list[RulingRow] = []
         for m, i, body in self._header_blocks(ls, self.conv.amendment_hdrs):
             num = m.group(1)
             tail = m.group(2)
             author = tail.split(")")[0]
             title = tail.split(")", 1)[1] if ")" in tail else tail
-            title = re.sub(r"^\s*" + T.DASH + r"\s*", "", title).strip()
-            out.append(dict(
-                arc=arc, experiment=experiment, number="A" + num, parent=None,
-                kind="amendment", date=T.find_date(author),
-                holding=T.one_line(T.strip_md(title)),
-                body=T.strip_md("\n".join(body)),
-                file=rel, anchor="Amendment %s" % num,
-                locator="Amendment %s (" % num, line=i + 1,
-                sort_num=int(num), sort_letter="",
-            ))
+            title = _DASH_PREFIX_RE.sub("", title).strip()
+            out.append({
+                "arc": arc,
+                "experiment": experiment,
+                "number": "A" + num,
+                "parent": None,
+                "kind": "amendment",
+                "date": T.find_date(author),
+                "holding": T.one_line(T.strip_md(title)),
+                "body": T.strip_md("\n".join(body)),
+                "file": rel,
+                "anchor": "Amendment %s" % num,
+                "locator": "Amendment %s (" % num,
+                "line": i + 1,
+                "sort_num": int(num),
+                "sort_letter": "",
+            })
         return out
 
-    def classify(self, holding):
+    def classify(self, holding: str) -> tuple[str | None, str]:
         """(verdict, authority) from the record's own capitalised marks.
 
         THE CAPITALS ARE THE CONVENTION AND MUST NOT BE NORMALISED AWAY. A
@@ -357,9 +608,9 @@ class Record(object):
         accept nothing. Match case-sensitively.
         """
         v = self.vocab.get("verdicts", PROBE_VERDICT)
-        verdict = None
-        for w in self.conv.verdicts:
-            if re.search(r"\b%s\b" % w, holding):
+        verdict: str | None = None
+        for w, pat in self._verdict_res:
+            if pat.search(holding):
                 verdict = w
                 break
         if v.in_population(holding):
@@ -369,56 +620,61 @@ class Record(object):
                 # the shouted verb this holding announces that no declared
                 # verdict claims - named, so the reader can decide whether the
                 # vocabulary is short or the sentence is not a verdict
-                shouted = sorted(set(re.findall(PROBE_VERDICT, holding)))
+                shouted = sorted(set(_PROBE_VERDICT_RE.findall(holding)))
                 for tok in shouted[:2]:
                     v.miss(tok, holding[:48])
         authority = (self.conv.authority_named
                      if self.authority_hit(holding) else self.conv.authority_default)
         return verdict, authority
 
-    def authority_hit(self, holding):
+    def authority_hit(self, holding: str) -> bool:
         return bool(self.conv.authority_re.search(holding))
 
-    def link_supersessions(self, rulings):
+    def link_supersessions(self, rulings: list[RulingRow]) -> None:
         """Populate supersedes / superseded_by from EXPLICIT verbs only.
 
         A lower bound by construction: a record also corrects by narrative, which
         no pattern reads without guessing. The report states the coverage rather
         than implying completeness.
         """
-        by_key = {}
+        by_key: dict[tuple[str, str], RulingRow] = {}
+        supersedes_map: dict[tuple[str, str], list[str]] = {}
+        superseded_by_map: dict[tuple[str, str], list[str]] = {}
         for r in rulings:
-            by_key[(r["arc"], r["number"])] = r
-            r["supersedes"] = []
-            r["superseded_by"] = []
+            key = (r["arc"], r["number"])
+            by_key[key] = r
+            supersedes_map[key] = []
+            superseded_by_map[key] = []
         for r in rulings:
+            key = (r["arc"], r["number"])
             hay = r["holding"] + " \n " + r["body"][:self.mech.SUPERSEDE_BODY_SCAN]
             targets = (set(self.supersede_re.findall(hay))
                        | set(self.supersede_title_re.findall(r["holding"])))
             for t in sorted(targets):
                 if t == r["number"]:
                     continue
-                tgt = by_key.get((r["arc"], t))
-                if tgt is None:
+                tgt_key = (r["arc"], t)
+                if tgt_key not in by_key:
                     continue
-                if t not in r["supersedes"]:
-                    r["supersedes"].append(t)
-                if r["number"] not in tgt["superseded_by"]:
-                    tgt["superseded_by"].append(r["number"])
+                if t not in supersedes_map[key]:
+                    supersedes_map[key].append(t)
+                if r["number"] not in superseded_by_map[tgt_key]:
+                    superseded_by_map[tgt_key].append(r["number"])
         for r in rulings:
-            r["supersedes"] = ",".join(sorted(r["supersedes"])) or None
-            r["superseded_by"] = ",".join(sorted(r["superseded_by"])) or None
+            key = (r["arc"], r["number"])
+            r["supersedes"] = ",".join(sorted(supersedes_map[key])) or None
+            r["superseded_by"] = ",".join(sorted(superseded_by_map[key])) or None
 
     # -- laws ---------------------------------------------------------------
 
-    def parse_laws(self):
+    def parse_laws(self) -> list[LawRow]:
         """The law corpus. Three forms, all a law book's own: bold-lead
         paragraphs, numbered role rules and bulleted constraints."""
-        rows = []
+        rows: list[LawRow] = []
         for rel in self.declared_files(self.conv.law_files, "corpora.law_files"):
             ls = self.lines_of(rel)
             heads = [(i, ln) for i, ln in enumerate(ls) if ln.startswith("## ")]
-            bounds = []
+            bounds: list[tuple[str, int, int]] = []
             for k, (i, ln) in enumerate(heads):
                 end = heads[k + 1][0] if k + 1 < len(heads) else len(ls)
                 bounds.append((ln[3:].strip(), i, end))
@@ -429,7 +685,8 @@ class Record(object):
                         line = start + offset
                         offset += len(par)
                         first = par[0]
-                        title, kind = None, None
+                        title: str | None = None
+                        kind: str | None = None
                         if T.BOLD_LEAD.match(first):
                             title, _ = T.bold_lead_title(par)
                             kind = "law"
@@ -441,22 +698,27 @@ class Record(object):
                                     and not T.LIST_ITEM.sub("", inner[0]).strip()):
                                 title = inner[1]
                                 kind = "rule" if T.NUM_RULE.match(first) else "law"
-                        if title is None:
+                        if title is None or kind is None:
                             continue
                         stmt = T.one_line(T.strip_md(title))
                         if len(stmt) < self.mech.MIN_LAW_STATEMENT:
                             continue
                         body = T.strip_md("\n".join(par))
                         paid = self._paid_for_by(body)
-                        rows.append(dict(
-                            statement=stmt, kind=kind, section=section,
-                            paid_for_by=paid, body=body, file=rel,
-                            anchor="%s · %s" % (section, stmt[:60]),
-                            locator=first.rstrip(), line=line + 1,
-                        ))
+                        rows.append({
+                            "statement": stmt,
+                            "kind": kind,
+                            "section": section,
+                            "paid_for_by": paid,
+                            "body": body,
+                            "file": rel,
+                            "anchor": "%s · %s" % (section, stmt[:60]),
+                            "locator": first.rstrip(),
+                            "line": line + 1,
+                        })
         return rows
 
-    def _paid_for_by(self, body):
+    def _paid_for_by(self, body: str) -> str | None:
         """Which experiments paid for a law, per the repo's declared pattern.
 
         ⚑ This is one of the two SILENT failures the extraction was halted over:
@@ -468,19 +730,19 @@ class Record(object):
         if self.conv.paid_for_by_re is None:
             return None
         v = self.vocab.get("law paid_for_by", r"\bE\d\d\b")
-        mentions = bool(re.search(r"\bE\d\d\b", body))
+        mentions = bool(_E_TOKEN_RE.search(body))
         paid = sorted(set(self.conv.paid_for_by_re.findall(body)))
         if mentions:
             if paid:
                 v.hit()
             else:
-                for tok in sorted(set(re.findall(r"\bE\d\d\b", body)))[:2]:
+                for tok in sorted(set(_E_TOKEN_RE.findall(body)))[:2]:
                     v.miss(tok, "law body")
         return ",".join(paid) or None
 
     # -- experiments --------------------------------------------------------
 
-    def parse_experiments(self):
+    def parse_experiments(self) -> list[ExperimentRow]:
         """Experiments from the authored table, supplemented by the filesystem.
 
         The table is the authored source and is STALE by construction. An
@@ -490,23 +752,31 @@ class Record(object):
         A repo that declares NO experiments table is not an error: the rows come
         from disk alone and the absence is reported.
         """
-        rows = {}
+        rows: dict[str, ExperimentRow] = {}
         rel = self.conv.experiments_table
         if rel and self.exists(rel):
-            for ln in self.lines_of(rel):
-                m = self._exp_row_re().match(ln)
+            first_seen: dict[str, tuple[int, str]] = {}
+            for i, ln in enumerate(self.lines_of(rel)):
+                m = _EXP_ROW_RE.match(ln)
                 if not m:
                     continue
                 eid, question, status = m.group(1), m.group(2), m.group(3)
-                rows[eid] = dict(
-                    id=eid, question=T.one_line(T.strip_md(question), 400),
-                    status=T.one_line(T.strip_md(status), 400),
-                    verdict=self._experiment_verdict(status),
-                    spec_file=None, report_file=None,
-                    body=T.strip_md(question + " " + status),
-                    file=rel, anchor="the experiment table · %s" % eid,
-                    locator="| [%s]" % eid, line=0,
+                line_no, locator = first_seen.setdefault(
+                    eid, (i + 1, ln[:40].rstrip())
                 )
+                rows[eid] = {
+                    "id": eid,
+                    "question": T.one_line(T.strip_md(question), 400),
+                    "status": T.one_line(T.strip_md(status), 400),
+                    "verdict": self._experiment_verdict(status),
+                    "spec_file": None,
+                    "report_file": None,
+                    "body": T.strip_md(question + " " + status),
+                    "file": rel,
+                    "anchor": "the experiment table · %s" % eid,
+                    "locator": locator,
+                    "line": line_no,
+                }
         elif rel:
             self.corpus_findings.append(
                 ("declared-but-absent", "corpora.experiments_table", rel))
@@ -521,33 +791,31 @@ class Record(object):
             if r is None:
                 rel_f = self.conv.experiments_dir + "/" + f
                 head, head_line = self._first_heading(rel_f)
-                r = rows[eid] = dict(
-                    id=eid, question=None, status="not in the README table",
-                    verdict=None, spec_file=None, report_file=None, body="",
-                    file=rel_f, anchor="files on disk · %s" % eid,
-                    locator=head, line=head_line,
-                )
+                r = rows[eid] = {
+                    "id": eid,
+                    "question": None,
+                    "status": "not in the README table",
+                    "verdict": None,
+                    "spec_file": None,
+                    "report_file": None,
+                    "body": "",
+                    "file": rel_f,
+                    "anchor": "files on disk · %s" % eid,
+                    "locator": head,
+                    "line": head_line,
+                }
             rp = self.conv.experiments_dir + "/" + f
             if r["spec_file"] is None and self._is_spec_file(f):
                 r["spec_file"] = rp
             if (r["report_file"] is None
                     and self.conv.report_file_fragment in f):
                 r["report_file"] = rp
-        if rel and self.exists(rel):
-            for eid, r in rows.items():
-                if r["locator"] == "| [%s]" % eid and r["line"] == 0:
-                    for i, ln in enumerate(self.lines_of(rel)):
-                        if (ln.startswith("| [%s]" % eid)
-                                or ln.startswith("| %s " % eid)):
-                            r["line"] = i + 1
-                            r["locator"] = ln[:40].rstrip()
-                            break
         return [rows[k] for k in sorted(rows)]
 
-    def _exp_row_re(self):
-        return re.compile(r"^\| \[?(E\d\d)\]?(?:\([^)]*\))? \| (.*?) \| (.*?) \|\s*$")
+    def _exp_row_re(self) -> re.Pattern[str]:
+        return _EXP_ROW_RE
 
-    def _is_spec_file(self, filename):
+    def _is_spec_file(self, filename: str) -> bool:
         """⚑ LIFTED from a function body. This was an inline alternation of one
         repo's own experiment filename fragments - `-cover-`, `-paint-`,
         `-cull-`, `-atlas-`, `-facial-` - with no constant name, so a
@@ -563,10 +831,9 @@ class Record(object):
         else would have. Matching with `re.search` preserves the original
         semantics exactly.
         """
-        return any(re.search(frag, filename)
-                   for frag in self.conv.spec_file_fragments)
+        return any(pat.search(filename) for pat in self._spec_fragment_res)
 
-    def _experiment_verdict(self, status):
+    def _experiment_verdict(self, status: str) -> str | None:
         """⚑ LIFTED. A SECOND verdict vocabulary, distinct from `verdicts` and
         previously an inline tuple inside a helper."""
         v = self.vocab.get("experiment status", r"\S")
@@ -579,7 +846,7 @@ class Record(object):
             v.miss(T.one_line(status, 40), "experiments table")
         return None
 
-    def _first_heading(self, rel):
+    def _first_heading(self, rel: str) -> tuple[str, int]:
         ls = self.lines_of(rel)
         for i, ln in enumerate(ls):
             if ln.startswith("#"):
@@ -591,8 +858,8 @@ class Record(object):
 
     # -- handoffs -----------------------------------------------------------
 
-    def parse_handoffs(self):
-        rows = []
+    def parse_handoffs(self) -> list[HandoffRow]:
+        rows: list[HandoffRow] = []
         docs = self.handoff_documents()
         self.assert_no_undiscovered_handoffs(docs)
         for arc, experiment, rel in docs:
@@ -602,54 +869,77 @@ class Record(object):
                 tail = m.group(2)
                 date = T.find_date(tail)
                 title = tail.split(")", 1)[1] if ")" in tail else tail
-                title = re.sub(r"^\s*" + T.DASH + r"\s*", "", title).strip()
+                title = _DASH_PREFIX_RE.sub("", title).strip()
                 txt = "\n".join(body)
-                rows.append(dict(
-                    arc=arc, experiment=experiment, number=int(num), date=date,
-                    outcome=T.one_line(T.strip_md(title), 300),
-                    commits=",".join(sorted(set(T.COMMIT_RE.findall(txt)))) or None,
-                    superseded=1 if "SUPERSEDED" in ls[i] else 0,
-                    body=T.strip_md(txt),
-                    file=rel, anchor="Session handoff %s (%s)" % (num, arc),
-                    locator=ls[i].rstrip()[:60], line=i + 1,
-                ))
+                rows.append({
+                    "arc": arc,
+                    "experiment": experiment,
+                    "number": int(num),
+                    "date": date,
+                    "outcome": T.one_line(T.strip_md(title), 300),
+                    "commits": ",".join(sorted(set(T.COMMIT_RE.findall(txt)))) or None,
+                    "superseded": 1 if "SUPERSEDED" in ls[i] else 0,
+                    "body": T.strip_md(txt),
+                    "file": rel,
+                    "anchor": "Session handoff %s (%s)" % (num, arc),
+                    "locator": ls[i].rstrip()[:60],
+                    "line": i + 1,
+                })
         rows.sort(key=lambda r: (r["arc"], r["number"]))
         return rows
 
     # -- decisions ----------------------------------------------------------
 
-    CLASS_LABEL = re.compile(r"^([A-Z][A-Z0-9 /_-]{3,44})(?=[:,.(—-]|\s+-\s)")
-
-    def parse_decisions(self):
+    def parse_decisions(self) -> list[DecisionRow]:
         """An INDEX over a profiles registry. The profile stays canonical.
 
         A repo that declares no profile files gets zero rows and no error - the
         conventions gate no longer forces this corpus to exist (S02 step-2
         ruling, answer 5).
         """
-        rows = []
+        rows: list[DecisionRow] = []
         for rel in self.declared_files(self.conv.profile_files,
                                        "corpora.profile_files"):
+            raw = self.read(rel)
             try:
-                prof = json.loads(self.read(rel))
+                prof: Any = json.loads(raw)
             except ValueError:
                 continue
             if not isinstance(prof, dict):
                 continue
-            subject = prof.get("name") or os.path.basename(rel)
-            lines = self.read(rel).split("\n")
+            subject = str(prof.get("name") or os.path.basename(rel))
+            lines = raw.split("\n")
+            key_lines: dict[str, int] = {}
+            for i, ln in enumerate(lines, 1):
+                for m in _JSON_KEY_RE.finditer(ln):
+                    key_lines.setdefault('"%s"' % m.group(1), i)
+
+            def line_for(
+                k: str,
+                _key_lines: dict[str, int] = key_lines,
+                _lines: list[str] = lines,
+            ) -> int:
+                needle = '"%s"' % k
+                return _key_lines.get(needle) or _line_of(_lines, needle)
+
             suspended = prof.get("_still_suspended")
             if isinstance(suspended, dict):
                 for key in sorted(suspended):
                     note = str(suspended[key])
-                    rows.append(dict(
-                        subject=subject, tool="_still_suspended", key=key,
-                        value=T.one_line(note, 200), status=self._decision_status(note),
-                        ruling=None, why=T.one_line(note, 400),
-                        body=T.strip_md("%s %s" % (key, note)),
-                        file=rel, anchor="%s · _still_suspended · %s" % (subject, key),
-                        locator='"%s"' % key, line=_line_of(lines, '"%s"' % key),
-                    ))
+                    rows.append({
+                        "subject": subject,
+                        "tool": "_still_suspended",
+                        "key": key,
+                        "value": T.one_line(note, 200),
+                        "status": self._decision_status(note),
+                        "ruling": None,
+                        "why": T.one_line(note, 400),
+                        "body": T.strip_md("%s %s" % (key, note)),
+                        "file": rel,
+                        "anchor": "%s · _still_suspended · %s" % (subject, key),
+                        "locator": '"%s"' % key,
+                        "line": line_for(key),
+                    })
             tools = prof.get("tools")
             if isinstance(tools, dict):
                 for tool in sorted(tools):
@@ -659,33 +949,46 @@ class Record(object):
                     for key in sorted(block):
                         ent = block[key]
                         if key.startswith("_"):
-                            rows.append(dict(
-                                subject=subject, tool=tool, key=key,
-                                value=T.one_line(str(ent), 200), status="marker",
-                                ruling=None, why=None,
-                                body=T.strip_md("%s %s" % (key, ent)),
-                                file=rel, anchor="%s · %s · %s" % (subject, tool, key),
-                                locator='"%s"' % key, line=_line_of(lines, '"%s"' % key),
-                            ))
+                            rows.append({
+                                "subject": subject,
+                                "tool": tool,
+                                "key": key,
+                                "value": T.one_line(str(ent), 200),
+                                "status": "marker",
+                                "ruling": None,
+                                "why": None,
+                                "body": T.strip_md("%s %s" % (key, ent)),
+                                "file": rel,
+                                "anchor": "%s · %s · %s" % (subject, tool, key),
+                                "locator": '"%s"' % key,
+                                "line": line_for(key),
+                            })
                             continue
                         if not isinstance(ent, dict) or "value" not in ent:
                             continue
-                        why = ent.get("why", "")
-                        rows.append(dict(
-                            subject=subject, tool=tool, key=key,
-                            value=T.one_line(json.dumps(ent["value"],
-                                                        ensure_ascii=False), 200),
-                            status=self._decision_status(why),
-                            ruling=ent.get("from"), why=T.one_line(why, 400),
-                            body=T.strip_md("%s %s %s %s"
-                                            % (key, ent["value"], why,
-                                               ent.get("from", ""))),
-                            file=rel, anchor="%s · %s · %s" % (subject, tool, key),
-                            locator='"%s"' % key, line=_line_of(lines, '"%s"' % key),
-                        ))
+                        why = str(ent.get("why", ""))
+                        ruling_ref = ent.get("from")
+                        rows.append({
+                            "subject": subject,
+                            "tool": tool,
+                            "key": key,
+                            "value": T.one_line(json.dumps(ent["value"],
+                                                           ensure_ascii=False), 200),
+                            "status": self._decision_status(why),
+                            "ruling": (str(ruling_ref)
+                                       if ruling_ref is not None else None),
+                            "why": T.one_line(why, 400),
+                            "body": T.strip_md("%s %s %s %s"
+                                               % (key, ent["value"], why,
+                                                  ent.get("from", ""))),
+                            "file": rel,
+                            "anchor": "%s · %s · %s" % (subject, tool, key),
+                            "locator": '"%s"' % key,
+                            "line": line_for(key),
+                        })
         return rows
 
-    def _decision_status(self, why):
+    def _decision_status(self, why: str) -> str:
         """The entry's class, read ONLY from a capitalised label at the head.
 
         Anywhere ELSE in the prose the same words are narrative about the past,
@@ -702,7 +1005,7 @@ class Record(object):
 
     # -- artifacts and phenomena -------------------------------------------
 
-    def parse_artifacts(self, ruling_index):
+    def parse_artifacts(self, ruling_index: Iterable[RulingRow]) -> list[ArtifactRow]:
         """Meshes, renders, sidecars and sheets, extracted by path shape.
 
         A RECORD HAS NO CONVENTION FOR THESE - they are paths in prose. So this
@@ -710,23 +1013,19 @@ class Record(object):
         heuristic labelled as one.
         """
         # Preserve the first anchor for ties on the same line.
-        anchors = {}
+        anchors: dict[str, dict[int, str]] = {}
         for ruling in ruling_index:
             anchors.setdefault(ruling["file"], {}).setdefault(
                 ruling["line"], ruling["anchor"])
         v = self.vocab.get("artifact kinds", PROBE_ARTIFACT)
-        seen = {}
+        seen: dict[str, ArtifactRow] = {}
         for rel in self.record_markdown():
             by_line = anchors.get(rel, {})
             numbers = sorted(by_line)
             ls = self.lines_of(rel)
             for start, par in T.paragraphs(ls, 0):
                 body = "\n".join(par)
-                status = None
-                for name, pat in self.conv.status_words:
-                    if re.search(pat, body):
-                        status = name
-                        break
+                status: str | None | object = _UNSET
                 for m in self.artifact_re.finditer(body):
                     raw = m.group(1)
                     tok = raw.replace("\\", "/")
@@ -740,25 +1039,40 @@ class Record(object):
                         v.miss("." + ext, "%s:%d" % (rel, start + 1))
                         continue
                     v.hit()
+                    if status is _UNSET:
+                        found_status: str | None = None
+                        for name, pat in self._status_word_res:
+                            if pat.search(body):
+                                found_status = name
+                                break
+                        status = found_status
+                    resolved_status = status if isinstance(status, str) else None
                     rec = seen.get(tok)
                     if rec is None:
                         pos = bisect_right(numbers, start + 1)
-                        rec = seen[tok] = dict(
-                            path=tok, kind=kind, status=status, mentions=0,
-                            provenance_ruling=by_line[numbers[pos - 1]] if pos else None,
-                            body="", file=rel,
-                            anchor="first mentioned in %s" % rel,
-                            locator=raw, line=start + 1,
-                        )
+                        rec = seen[tok] = {
+                            "path": tok,
+                            "kind": kind,
+                            "status": resolved_status,
+                            "mentions": 0,
+                            "provenance_ruling": (
+                                by_line[numbers[pos - 1]] if pos else None
+                            ),
+                            "body": "",
+                            "file": rel,
+                            "anchor": "first mentioned in %s" % rel,
+                            "locator": raw,
+                            "line": start + 1,
+                        }
                     rec["mentions"] += 1
-                    if rec["status"] is None and status is not None:
-                        rec["status"] = status
+                    if rec["status"] is None and resolved_status is not None:
+                        rec["status"] = resolved_status
                     if len(rec["body"]) < self.mech.ARTIFACT_BODY_CAP:
                         rec["body"] = (rec["body"] + " "
                                        + T.one_line(T.strip_md(body), 400)).strip()
         return [seen[k] for k in sorted(seen)]
 
-    def parse_phenomena(self, rulings):
+    def parse_phenomena(self, rulings: Sequence[RulingRow]) -> list[PhenomenonRow]:
         """The named measured effects.
 
         ALSO CONVENTIONLESS, and named with several different verbs. A
@@ -766,42 +1080,49 @@ class Record(object):
         and the vocabulary counter states how often that happened rather than
         leaving it as an honest-sounding boundary nobody can size.
         """
-        if not self.conv.phenomenon_markers:
+        if not self._phenomenon_marker_res:
             return []
         v = self.vocab.get("phenomenon markers", PROBE_PHENOMENON)
-        rows = []
+        rows: list[PhenomenonRow] = []
         for r in rulings:
             body = r["holding"] + "\n" + r["body"]
-            hit = None
-            for name, pat in self.conv.phenomenon_markers:
-                if re.search(pat, body):
+            hit: str | None = None
+            for name, pat in self._phenomenon_marker_res:
+                if pat.search(body):
                     hit = name
                     break
             # THE RESIDUAL POPULATION: an announcement the VERDICT vocabulary
             # already claims is not a phenomenon this tool failed to recognise -
             # it is a verdict, recognised next door. Subtracting them is what
             # keeps this counter from reporting every `is ACCEPTED` as a miss.
-            shouted = set(re.findall(PROBE_PHENOMENON, r["holding"]))
-            residual = shouted - set(self.conv.verdicts)
+            shouted = set(_PROBE_PHENOMENON_RE.findall(r["holding"]))
+            residual = shouted - self._verdicts_set
             if hit:
                 v.hit()
             elif residual:
                 v.miss(sorted(residual)[0], r["anchor"])
             if hit is None:
                 continue
-            rows.append(dict(
-                name=T.one_line(r["holding"], 140), marker=hit,
-                statement=T.one_line(r["holding"], 300), instances=r["arc"],
-                body=r["body"][:self.mech.PHENOMENON_BODY_CAP],
-                file=r["file"], anchor=r["anchor"], locator=r["locator"],
-                line=r["line"],
-            ))
+            rows.append({
+                "name": T.one_line(r["holding"], 140),
+                "marker": hit,
+                "statement": T.one_line(r["holding"], 300),
+                "instances": r["arc"],
+                "body": r["body"][:self.mech.PHENOMENON_BODY_CAP],
+                "file": r["file"],
+                "anchor": r["anchor"],
+                "locator": r["locator"],
+                "line": r["line"],
+            })
         rows.sort(key=lambda x: (x["file"], x["line"]))
         return rows
 
     # -- prose --------------------------------------------------------------
 
-    def parse_prose(self, structured_files=None):
+    def parse_prose(
+        self,
+        structured_files: Iterable[str] | None = None,
+    ) -> list[ProseRow]:
         """Every prose section no structured table already owns.
 
         Sections a structured table owns are skipped so a holding is not indexed
@@ -820,37 +1141,53 @@ class Record(object):
         files += [f for f in self.record_markdown()
                   if f.startswith(self.conv.experiments_dir + "/")
                   and f not in files]
-        rows = []
+        rows: list[ProseRow] = []
         for rel in sorted(set(files)):
             if rel in structured:
                 continue
             ls = self.lines_of(rel)
-            heads = [(i, m) for i, m in
-                     ((i, T.SECTION_HDR.match(ln)) for i, ln in enumerate(ls)) if m]
+            heads: list[tuple[int, re.Match[str]]] = []
+            for i, ln in enumerate(ls):
+                m = T.SECTION_HDR.match(ln)
+                if m is not None:
+                    heads.append((i, m))
             if not heads:
                 body = T.strip_md("\n".join(ls))
                 if len(body.strip()) < self.mech.MIN_PROSE_BODY:
                     continue
                 head, hl = self._first_heading(rel)
-                rows.append(dict(title=T.one_line(T.strip_md(head).lstrip("# "), 200),
-                                 body=body, file=rel, anchor="(whole document)",
-                                 locator=head, line=hl))
+                rows.append({
+                    "title": T.one_line(T.strip_md(head).lstrip("# "), 200),
+                    "body": body,
+                    "file": rel,
+                    "anchor": "(whole document)",
+                    "locator": head,
+                    "line": hl,
+                })
                 continue
-            owned_spans = []
+            owned_spans: list[tuple[int, int]] = []
             h2 = [i for i, _ in heads if ls[i].startswith("## ")]
             for k, i in enumerate(h2):
                 if any(h.match(ls[i]) for h in owned_hdr):
                     owned_spans.append((i, h2[k + 1] if k + 1 < len(h2) else len(ls)))
 
-            def is_owned(line_no, spans=owned_spans):
+            def is_owned(
+                line_no: int,
+                spans: Sequence[tuple[int, int]] = owned_spans,
+            ) -> bool:
                 return any(a <= line_no < b for a, b in spans)
 
             pre = T.strip_md("\n".join(ls[:heads[0][0]]))
             if len(pre.strip()) >= self.mech.MIN_PROSE_BODY:
                 head, hl = self._first_heading(rel)
-                rows.append(dict(title=T.one_line(T.strip_md(head).lstrip("# "), 200),
-                                 body=pre, file=rel, anchor="(preamble)",
-                                 locator=head, line=hl))
+                rows.append({
+                    "title": T.one_line(T.strip_md(head).lstrip("# "), 200),
+                    "body": pre,
+                    "file": rel,
+                    "anchor": "(preamble)",
+                    "locator": head,
+                    "line": hl,
+                })
             for k, (i, m) in enumerate(heads):
                 end = heads[k + 1][0] if k + 1 < len(heads) else len(ls)
                 if is_owned(i):
@@ -859,16 +1196,20 @@ class Record(object):
                 body = T.strip_md("\n".join(ls[i + 1:end]))
                 if len(body.strip()) < self.mech.MIN_PROSE_BODY:
                     continue
-                rows.append(dict(
-                    title=T.one_line(title, 200), body=body, file=rel,
-                    anchor=title[:80], locator=ls[i].rstrip()[:70], line=i + 1,
-                ))
+                rows.append({
+                    "title": T.one_line(title, 200),
+                    "body": body,
+                    "file": rel,
+                    "anchor": title[:80],
+                    "locator": ls[i].rstrip()[:70],
+                    "line": i + 1,
+                })
         rows.sort(key=lambda r: (r["file"], r["line"]))
         return rows
 
     # -- the declaration's own audit ----------------------------------------
 
-    def audit_declaration(self):
+    def audit_declaration(self) -> list[tuple[str, str, str]]:
         """Both directions: declared-but-absent, and undeclared-but-present.
 
         Only reporting both makes a declaration auditable. A declaration that
@@ -893,9 +1234,13 @@ class Record(object):
         return found
 
 
-def _minus_sub_paragraphs(body, body_start, subs):
+def _minus_sub_paragraphs(
+    body: Sequence[str],
+    body_start: int,
+    subs: Sequence[RulingRow],
+) -> str:
     """The parent's own prose: the block minus every paragraph a sub owns."""
-    owned = set()
+    owned: set[int] = set()
     for s in subs:
         first = s["line"] - 1 - body_start
         n = len(s["body"].split("\n"))
@@ -904,7 +1249,7 @@ def _minus_sub_paragraphs(body, body_start, subs):
     return "\n".join(ln for k, ln in enumerate(body) if k not in owned)
 
 
-def _line_of(lines, needle):
+def _line_of(lines: Sequence[str], needle: str) -> int:
     for i, ln in enumerate(lines):
         if needle in ln:
             return i + 1

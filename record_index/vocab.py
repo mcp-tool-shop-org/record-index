@@ -36,49 +36,59 @@ matter is a judgement about a record, not a property of one. Whether any of
 these should gate is named as an open question in the extraction's report
 rather than decided here.
 """
+from __future__ import annotations
+
 import re
+from typing import Iterator
 
 
-class Vocabulary(object):
+class Vocabulary:
     """A named set of recognised inputs, plus a count of the ones it missed.
 
     `probe` is what makes the miss count meaningful: without it every input the
     record contains is a candidate and the number is noise.
     """
 
-    def __init__(self, name, probe=None, samples=8):
-        self.name = name
-        self.probe = re.compile(probe) if isinstance(probe, str) else probe
-        self.recognised = 0
-        self.unrecognised = 0
-        self._samples = {}
-        self._sample_cap = samples
+    def __init__(
+        self,
+        name: str,
+        probe: str | re.Pattern[str] | None = None,
+        samples: int = 8,
+    ) -> None:
+        self.name: str = name
+        self.probe: re.Pattern[str] | None = (
+            re.compile(probe) if isinstance(probe, str) else probe
+        )
+        self.recognised: int = 0
+        self.unrecognised: int = 0
+        self._samples: dict[str, str | None] = {}
+        self._sample_cap: int = samples
 
-    def _note(self, token, where):
+    def _note(self, token: object, where: str | None) -> None:
         self.unrecognised += 1
         key = str(token)
         if key not in self._samples and len(self._samples) < self._sample_cap:
             self._samples[key] = where
 
-    def in_population(self, text):
+    def in_population(self, text: str) -> bool:
         """Whether this input is one this vocabulary is responsible for."""
         return True if self.probe is None else bool(self.probe.search(text))
 
-    def hit(self):
+    def hit(self) -> None:
         self.recognised += 1
 
-    def miss(self, token, where=None):
+    def miss(self, token: object, where: str | None = None) -> None:
         self._note(token, where)
 
     @property
-    def samples(self):
+    def samples(self) -> list[tuple[str, str | None]]:
         return sorted(self._samples.items())
 
     @property
-    def total(self):
+    def total(self) -> int:
         return self.recognised + self.unrecognised
 
-    def line(self):
+    def line(self) -> str:
         """One transcript row. Named tokens, because a count nobody can act on
         is a count everybody learns to ignore."""
         head = ("  %-22s recognised %5d   unrecognised %4d"
@@ -95,7 +105,7 @@ class Vocabulary(object):
         return head + "\n      not recognised: %s%s" % (named, extra)
 
 
-class VocabReport(object):
+class VocabReport:
     """Every vocabulary of one build, collected so verify can print them.
 
     Built fresh per build rather than at module level. facet's own index had a
@@ -104,23 +114,27 @@ class VocabReport(object):
     the shape, not a convenience.
     """
 
-    def __init__(self):
-        self._v = {}
+    def __init__(self) -> None:
+        self._v: dict[str, Vocabulary] = {}
 
-    def get(self, name, probe=None):
+    def get(
+        self,
+        name: str,
+        probe: str | re.Pattern[str] | None = None,
+    ) -> Vocabulary:
         if name not in self._v:
             self._v[name] = Vocabulary(name, probe=probe)
         return self._v[name]
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[Vocabulary]:
         for k in sorted(self._v):
             yield self._v[k]
 
     @property
-    def total_unrecognised(self):
+    def total_unrecognised(self) -> int:
         return sum(v.unrecognised for v in self)
 
-    def render(self):
+    def render(self) -> str:
         """The transcript block. Printed BEFORE verify's verdict line, because
         the last non-empty line of a verify transcript is its verdict and that
         is a contract other tools read."""
@@ -163,23 +177,23 @@ class VocabReport(object):
 #: is not a participle - facet declares `VOID` - is outside the population, so
 #: its holdings are neither hit nor miss. That is a known blind spot of the
 #: COUNTER, not of the parser: `VOID` still classifies exactly as before.
-PROBE_ANNOUNCED = r"\b(?:is|IS|are|ARE|was|WAS)\s+([A-Z]{3,}(?:ED|EN))\b"
+PROBE_ANNOUNCED: str = r"\b(?:is|IS|are|ARE|was|WAS)\s+([A-Z]{3,}(?:ED|EN))\b"
 
 #: phenomena share the announcing form, so their population is the RESIDUAL: a
 #: shouted announcement that the verdict vocabulary did not already claim.
 #: Without the subtraction every `is ACCEPTED` would be counted as a phenomenon
 #: this tool failed to recognise, which is false - it is a verdict, recognised by
 #: the vocabulary next door.
-PROBE_PHENOMENON = PROBE_ANNOUNCED
+PROBE_PHENOMENON: str = PROBE_ANNOUNCED
 
 #: kept under its old name for callers; same value.
-PROBE_VERDICT = PROBE_ANNOUNCED
+PROBE_VERDICT: str = PROBE_ANNOUNCED
 
 #: a path-shaped token with an extension. The population for artifact kinds is
 #: every such token, so an extension the map does not carry is countable.
-PROBE_ARTIFACT = r"\.[A-Za-z0-9]{1,6}$"
+PROBE_ARTIFACT: str = r"\.[A-Za-z0-9]{1,6}$"
 
 #: a `##` heading opening with something numbered - the population the ruling
 #: header patterns are responsible for. This is the probe that would have caught
 #: `## N. RULING -` on the first run against a second record.
-PROBE_RULING_HEADER = r"^#{2,3} +(?:Ruling\b|\d+\.)"
+PROBE_RULING_HEADER: str = r"^#{2,3} +(?:Ruling\b|\d+\.)"

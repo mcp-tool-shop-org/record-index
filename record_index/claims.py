@@ -8,13 +8,18 @@ It reads the INDEX's measurements rather than re-deriving them from the record -
 the index already did that derivation under the ratified verify legs, and a
 second derivation here would be a second authority.
 """
+from __future__ import annotations
+
 import os
 import re
 import sqlite3
+from typing import TypedDict
 
 from . import text as T
+from .index import open_readonly
+from .parse import Record
 
-ARC_RE = re.compile(r"\bE(\d\d)\b")
+ARC_RE: re.Pattern[str] = re.compile(r"\bE(\d\d)\b")
 
 #: Anything count-claim-SHAPED. What this matches and no family parses is
 #: reported as unparseable rather than guessed at.
@@ -23,38 +28,72 @@ ARC_RE = re.compile(r"\bE(\d\d)\b")
 #: exist; `Rulings 21-23` names three of them and asserts nothing about the
 #: total. An earlier pattern did not distinguish them and reported 35 such
 #: references as unparseable - noise that would have buried the rows that matter.
-CLAIM_SHAPED = re.compile(
+CLAIM_SHAPED: re.Pattern[str] = re.compile(
     r"\b\d+\s+(?:rulings|amendments|addenda|handoffs|experiments)\b"
     r"|\b(?:Rulings?|Amendments?|Handoffs?|Addenda)\s+1\s*[–—-]\s*\d+"
     r"|\bE01\s*[–—-]\s*E?\d\d\b", re.IGNORECASE)
 
+_UNSET: object = object()
 
-def _banner_line(rec, rel):
+
+class MeasurementEntry(TypedDict):
+    count: int
+    max: int | None
+
+
+class ClaimRow(TypedDict):
+    file: str
+    line: int
+    fam: str
+    arc: str
+    kind: str
+    unit: str
+    claimed: int
+    measured: int | None
+    cls: str
+    why: str
+    verdict: str
+    text: str
+    tail: str
+
+
+def _banner_line(rec: Record, rel: str) -> int | None:
     for i, ln in enumerate(rec.lines_of(rel), 1):
         if rec.conv.banner_re.search(ln):
             return i
     return None
 
 
-def _first_released_line(rec, rel):
+def _first_released_line(rec: Record, rel: str) -> int | None:
     for i, ln in enumerate(rec.lines_of(rel), 1):
         if T.RELEASED_RE.match(ln):
             return i
     return None
 
 
-def classify_document(rec, rel, line):
-    """(class, why) for a claim at `rel:line`. Printed with every row."""
+def _classify_document(
+    rec: Record,
+    rel: str,
+    line: int,
+    banner_line: int | None | object = _UNSET,
+    released_line: int | None | object = _UNSET,
+) -> tuple[str, str]:
     conv = rec.conv
     if conv.bannered and rel == conv.bannered:
-        b = _banner_line(rec, rel) if rec.exists(rel) else None
+        if banner_line is _UNSET:
+            b = _banner_line(rec, rel) if rec.exists(rel) else None
+        else:
+            b = banner_line if isinstance(banner_line, int) else None
         if b is None:
             return "current-state", "the bannered document, no banner found"
         if line < b:
             return "current-state", "bannered document, above the banner at L%d" % b
         return "historical", "bannered document, below the banner at L%d" % b
     if conv.split_at_release and rel == conv.split_at_release:
-        v = _first_released_line(rec, rel) if rec.exists(rel) else None
+        if released_line is _UNSET:
+            v = _first_released_line(rec, rel) if rec.exists(rel) else None
+        else:
+            v = released_line if isinstance(released_line, int) else None
         if v is None:
             return "current-state", "the changelog, no released heading found"
         if line < v:
@@ -71,9 +110,14 @@ def classify_document(rec, rel, line):
     return "unclassified", "on neither list - reported, not assigned"
 
 
-def measurements(con):
+def classify_document(rec: Record, rel: str, line: int) -> tuple[str, str]:
+    """(class, why) for a claim at `rel:line`. Printed with every row."""
+    return _classify_document(rec, rel, line)
+
+
+def measurements(con: sqlite3.Connection) -> dict[tuple[str, str], MeasurementEntry]:
     """Every count this sweep can check, read from the index."""
-    m = {}
+    m: dict[tuple[str, str], MeasurementEntry] = {}
     for kind in ("ruling", "amendment", "addendum"):
         for arc, n, mx in con.execute(
                 "SELECT arc, COUNT(*), MAX(CAST(replace(number,'A','') AS INTEGER)) "
@@ -82,85 +126,114 @@ def measurements(con):
     for arc, n, mx in con.execute(
             "SELECT arc, COUNT(*), MAX(number) FROM handoffs GROUP BY arc"):
         m[(arc, "handoff")] = {"count": n, "max": mx}
-    n, mx = con.execute(
+    row = con.execute(
         "SELECT COUNT(*), MAX(CAST(substr(id,2) AS INTEGER)) FROM experiments"
     ).fetchone()
-    m[("*", "experiment")] = {"count": n, "max": mx}
+    m[("*", "experiment")] = {"count": row[0], "max": row[1]}
     return m
 
 
-def claims(rec, db_path):
+def claims(rec: Record, db_path: str) -> int:
     conv = rec.conv
-    con = sqlite3.connect(db_path)
+    con = open_readonly(db_path)
     try:
         meas = measurements(con)
     finally:
         con.close()
-    rows, unparseable, families_seen = [], [], {}
+    rows: list[ClaimRow] = []
+    unparseable: list[tuple[str, int, str, str]] = []
+    families_seen: dict[str, list[str]] = {}
 
-    for rel in rec.sweep_markdown():
-        # ⚑ LIFTED from a function body: this was an inline
-        # `startswith("E15-")`, one repo's own self-reference exclusion with no
-        # constant name. Documents that QUOTE these counts as data would
-        # otherwise flag the sweep's own subject matter.
-        if any(os.path.basename(rel).startswith(p)
-               for p in conv.self_reference_exclude):
-            continue
-        for i, ln in enumerate(rec.lines_of(rel), 1):
-            consumed = []
-            for fam, kind, unit, rx in conv.claim_families:
-                for m in rx.finditer(ln):
-                    consumed.append((m.start(), m.end()))
-                    families_seen.setdefault(fam, []).append("%s:%d" % (rel, i))
-                    claimed = int(m.group(1))
-                    if kind == "experiment":
-                        arc = "*"
-                    else:
-                        pre = ARC_RE.findall(ln[:m.end()])
-                        if pre:
-                            arc = "E" + pre[-1]
+    with rec.snapshot_reads():
+        banner_line = (
+            _banner_line(rec, conv.bannered)
+            if conv.bannered and rec.exists(conv.bannered)
+            else None
+        )
+        released_line = (
+            _first_released_line(rec, conv.split_at_release)
+            if conv.split_at_release and rec.exists(conv.split_at_release)
+            else None
+        )
+        for rel in rec.sweep_markdown():
+            # ⚑ LIFTED from a function body: this was an inline
+            # `startswith("E15-")`, one repo's own self-reference exclusion with no
+            # constant name. Documents that QUOTE these counts as data would
+            # otherwise flag the sweep's own subject matter.
+            if any(os.path.basename(rel).startswith(p)
+                   for p in conv.self_reference_exclude):
+                continue
+            for i, ln in enumerate(rec.lines_of(rel), 1):
+                consumed: list[tuple[int, int]] = []
+                for fam, kind, unit, rx in conv.claim_families:
+                    for m in rx.finditer(ln):
+                        consumed.append((m.start(), m.end()))
+                        families_seen.setdefault(fam, []).append("%s:%d" % (rel, i))
+                        claimed = int(m.group(1))
+                        arc: str | None
+                        if kind == "experiment":
+                            arc = "*"
                         else:
-                            fn = ARC_RE.match(os.path.basename(rel))
-                            arc = "E" + fn.group(1) if fn else None
-                    if arc is None:
-                        unparseable.append((rel, i, m.group(0),
-                                            "no arc attributable on this line"))
+                            pre = ARC_RE.findall(ln[:m.end()])
+                            if pre:
+                                arc = "E" + pre[-1]
+                            else:
+                                fn = ARC_RE.match(os.path.basename(rel))
+                                arc = "E" + fn.group(1) if fn else None
+                        if arc is None:
+                            unparseable.append((rel, i, m.group(0),
+                                                "no arc attributable on this line"))
+                            continue
+                        key = (arc, kind)
+                        if key not in meas:
+                            unparseable.append((rel, i, m.group(0),
+                                                "no measurement for %s %s" % (arc, kind)))
+                            continue
+                        entry = meas[key]
+                        real = entry["count"] if unit == "count" else entry["max"]
+                        cls, why = _classify_document(
+                            rec, rel, i,
+                            banner_line=banner_line,
+                            released_line=released_line,
+                        )
+                        tail = ln[m.end():m.end() + 40]
+                        amb = bool(T.AMBIGUOUS_SUFFIX.search(tail))
+                        if amb:
+                            verdict = "AMBIGUOUS"
+                        elif claimed == real:
+                            verdict = "ok"
+                        elif cls == "current-state":
+                            verdict = "STALE"
+                        else:
+                            verdict = "as-of-writing"
+                        rows.append({
+                            "file": rel,
+                            "line": i,
+                            "fam": fam,
+                            "arc": arc,
+                            "kind": kind,
+                            "unit": unit,
+                            "claimed": claimed,
+                            "measured": real,
+                            "cls": cls,
+                            "why": why,
+                            "verdict": verdict,
+                            "text": m.group(0).strip(),
+                            "tail": tail.strip()[:34],
+                        })
+                for m in CLAIM_SHAPED.finditer(ln):
+                    if any(s <= m.start() < e for s, e in consumed):
                         continue
-                    key = (arc, kind)
-                    if key not in meas:
-                        unparseable.append((rel, i, m.group(0),
-                                            "no measurement for %s %s" % (arc, kind)))
-                        continue
-                    real = meas[key][unit]
-                    cls, why = classify_document(rec, rel, i)
-                    tail = ln[m.end():m.end() + 40]
-                    amb = bool(T.AMBIGUOUS_SUFFIX.search(tail))
-                    if amb:
-                        verdict = "AMBIGUOUS"
-                    elif claimed == real:
-                        verdict = "ok"
-                    elif cls == "current-state":
-                        verdict = "STALE"
-                    else:
-                        verdict = "as-of-writing"
-                    rows.append(dict(file=rel, line=i, fam=fam, arc=arc, kind=kind,
-                                     unit=unit, claimed=claimed, measured=real,
-                                     cls=cls, why=why, verdict=verdict,
-                                     text=m.group(0).strip(),
-                                     tail=tail.strip()[:34]))
-            for m in CLAIM_SHAPED.finditer(ln):
-                if any(s <= m.start() < e for s, e in consumed):
-                    continue
-                unparseable.append((rel, i, m.group(0).strip(),
-                                    "count-claim-shaped; no family parses it"))
+                    unparseable.append((rel, i, m.group(0).strip(),
+                                        "count-claim-shaped; no family parses it"))
 
     print("=" * 78)
     print("record_index claims - the stale-claim sweep (REPORT-ONLY; always exits 0)")
     print("=" * 78)
     print("\nMeasured, from the index:")
-    for (arc, kind) in sorted(meas, key=lambda k: (k[0], k[1])):
-        v = meas[(arc, kind)]
-        print("   %-16s %-10s count %-4s max %s" % (arc, kind, v["count"], v["max"]))
+    for (arc_k, kind_k) in sorted(meas, key=lambda k: (k[0], k[1])):
+        v = meas[(arc_k, kind_k)]
+        print("   %-16s %-10s count %-4s max %s" % (arc_k, kind_k, v["count"], v["max"]))
 
     order = {"STALE": 0, "AMBIGUOUS": 1, "ok": 2, "as-of-writing": 3}
     rows.sort(key=lambda r: (order.get(r["verdict"], 9), r["file"], r["line"]))
@@ -174,15 +247,15 @@ def claims(rec, db_path):
         print("%-14s   %s - %s - %s" % ("", r["fam"], r["arc"], r["why"]))
 
     stale = [r for r in rows if r["verdict"] == "STALE"]
-    amb = [r for r in rows if r["verdict"] == "AMBIGUOUS"]
+    amb_rows = [r for r in rows if r["verdict"] == "AMBIGUOUS"]
     print("\n" + "-" * 78)
     print("STALE (current-state documents disagreeing with the record): %d" % len(stale))
     for r in stale:
-        print("   %s:%d  claims %s %d, record has %s %d  [%s]"
+        print("   %s:%d  claims %s %d, record has %s %s  [%s]"
               % (r["file"], r["line"], r["unit"], r["claimed"], r["unit"],
                  r["measured"], r["fam"]))
-    print("\nAMBIGUOUS (a modifier makes the assertion unresolvable): %d" % len(amb))
-    for r in amb:
+    print("\nAMBIGUOUS (a modifier makes the assertion unresolvable): %d" % len(amb_rows))
+    for r in amb_rows:
         print("   %s:%d  \"%s %s\"  - reported, not resolved to a number"
               % (r["file"], r["line"], r["text"], r["tail"]))
     print("\nUNPARSEABLE (count-claim-shaped, no family): %d" % len(unparseable))

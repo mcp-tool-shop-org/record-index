@@ -29,6 +29,10 @@ export default defineConfig({
       // the theme that ships no favicon.svg serves a 404 for it. This one ships
       // one.
       favicon: '/favicon.svg',
+      components: {
+        Search: './src/components/Search.astro',
+        MarkdownContent: './src/components/MarkdownContent.astro',
+      },
       customCss: ['./src/styles/starlight-custom.css'],
       disable404Route: true,
     }),

@@ -12,7 +12,7 @@ that its bytes are unchanged by a verify.
 
 ## The four legs
 
-Legs 1–4 **gate**. Everything after them is printed with the word DIAGNOSTIC on it.
+Legs 1–4 **gate**. Everything after them is labelled `REPORT ONLY`.
 
 ### Leg 1 — determinism
 
@@ -26,10 +26,9 @@ output — logical determinism — and the transcript prints the first differing
 then names which leg held: `byte-identity` or `.dump-identity (pre-registered fallback)`. If
 neither holds, the leg fails.
 
-The two temporary databases are written to **per-process unique** paths in the same
-directory. Two verifies in one working copy once wrote the same two fixed files and could
-read each other's bytes mid-build; the collision is now impossible by construction rather
-than retried on sight.
+Standalone `verify()` runs both leg 1 builds in `:memory:` so no temporary files are written
+to disk. When invoked from `build_and_certify()`, leg 1 reuses the staged build and compares
+it against one per-invocation sibling temporary file removed in a `finally` block.
 
 ### The corpus sections
 
