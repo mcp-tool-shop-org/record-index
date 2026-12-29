@@ -5,6 +5,17 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-29
+
+### Performance
+
+- **Batched SQLite writes during index builds:** Consolidated writes in `record_index/index.py` into two transactions including `VACUUM` while preserving independent rebuilds for determinism verification (#14).
+- **Cached artifact reads and provenance indexing:** Cached per-build file reads and indexed provenance lookups by file and line in `record_index/parse.py` to remove repeated disk reads and quadratic scans (#14).
+
+### Documentation & Security
+
+- **Docs site WCAG 2.2 AA & dependency hygiene:** Upgraded `@mcptoolshop/site-theme` to `2.4.1`, cleared `site/` npm audit vulnerabilities (`0 vulnerabilities`), fixed Starlight light-mode contrast (`8.98:1`), 320px reflow, focus indicators, and keyboard-scrollable named regions with `site/check-a11y.mjs` (#14).
+
 ## [0.1.1] - 2026-12-08
 
 ### Security & Supply-Chain Hardening
@@ -122,6 +133,7 @@ with a number attached. None affects the two current consumers.
   the entry point belongs to the consumer and this package supplies the contract it runs
   under.
 
+[0.1.2]: https://github.com/mcp-tool-shop-org/record-index/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/mcp-tool-shop-org/record-index/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mcp-tool-shop-org/record-index/releases/tag/v0.1.0
 
