@@ -1,7 +1,7 @@
 /* Align Starlight with the @mcptoolshop/site-theme dark palette. */
 /* Accent #8b5cf6 (violet) — record-index. armature is cyan, facet is amber,
    anchor is emerald. */
-:root {
+:root:not([data-theme="light"]) {
   --sl-color-accent-low: #4c1d95;
   --sl-color-accent: #8b5cf6;
   --sl-color-accent-high: #ddd6fe;
@@ -16,4 +16,11 @@
   --sl-color-white: #fafafa;
   --sl-color-text: #e4e4e7;
   --sl-color-text-accent: #ddd6fe;
+}
+
+:root[data-theme="light"] {
+  --sl-color-accent-low: #ede9fe;
+  --sl-color-accent: #5b21b6;
+  --sl-color-accent-high: #4c1d95;
+  --sl-color-text-accent: #5b21b6;
 }

@@ -102,15 +102,16 @@ CREATE VIRTUAL TABLE fts USING fts5(
 
 def build(rec, db_path, quiet=False):
     """Build the index. Returns counts; the Record carries the findings."""
-    rulings = rec.parse_rulings()
-    rec.link_supersessions(rulings)
-    laws = rec.parse_laws()
-    experiments = rec.parse_experiments()
-    handoffs = rec.parse_handoffs()
-    decisions = rec.parse_decisions()
-    artifacts = rec.parse_artifacts(rulings)
-    phenomena = rec.parse_phenomena(rulings)
-    prose = rec.parse_prose({r["file"] for r in rulings})
+    with rec.snapshot_reads():
+        rulings = rec.parse_rulings()
+        rec.link_supersessions(rulings)
+        laws = rec.parse_laws()
+        experiments = rec.parse_experiments()
+        handoffs = rec.parse_handoffs()
+        decisions = rec.parse_decisions()
+        artifacts = rec.parse_artifacts(rulings)
+        phenomena = rec.parse_phenomena(rulings)
+        prose = rec.parse_prose({r["file"] for r in rulings})
 
     d = os.path.dirname(db_path)
     if d and not os.path.isdir(d):
@@ -122,7 +123,9 @@ def build(rec, db_path, quiet=False):
     try:
         con.execute("PRAGMA page_size=4096")
         con.execute("PRAGMA journal_mode=DELETE")
-        con.executescript(SCHEMA)
+        # executescript commits pending work before running SQL. Begin inside
+        # the script so the data transaction also commits the schema.
+        con.executescript("BEGIN;\n" + SCHEMA)
         fts = []
 
         def add_fts(tbl, key, title, body, file, anchor, locator, line, disp=None):

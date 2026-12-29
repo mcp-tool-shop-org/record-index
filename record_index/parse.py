@@ -24,6 +24,8 @@ import io
 import json
 import os
 import re
+from bisect import bisect_right
+from contextlib import contextmanager
 
 from . import text as T
 from .mechanism import DEFAULT
@@ -53,9 +55,25 @@ class Record(object):
     def exists(self, rel):
         return os.path.exists(self.path(rel))
 
+    _sources = None
+
+    @contextmanager
+    def snapshot_reads(self):
+        """Share text across parsers, never across determinism builds."""
+        previous, self._sources = self._sources, {}
+        try:
+            yield
+        finally:
+            self._sources = previous
+
     def read(self, rel):
+        if self._sources is not None and rel in self._sources:
+            return self._sources[rel]
         with io.open(self.path(rel), encoding="utf-8") as fh:
-            return fh.read().replace("\r\n", "\n")
+            text = fh.read().replace("\r\n", "\n")
+        if self._sources is not None:
+            self._sources[rel] = text
+        return text
 
     def lines_of(self, rel):
         return self.read(rel).split("\n")
@@ -691,9 +709,16 @@ class Record(object):
         is extraction, not parsing, and `provenance_ruling` is a locality
         heuristic labelled as one.
         """
+        # Preserve the first anchor for ties on the same line.
+        anchors = {}
+        for ruling in ruling_index:
+            anchors.setdefault(ruling["file"], {}).setdefault(
+                ruling["line"], ruling["anchor"])
         v = self.vocab.get("artifact kinds", PROBE_ARTIFACT)
         seen = {}
         for rel in self.record_markdown():
+            by_line = anchors.get(rel, {})
+            numbers = sorted(by_line)
             ls = self.lines_of(rel)
             for start, par in T.paragraphs(ls, 0):
                 body = "\n".join(par)
@@ -717,10 +742,10 @@ class Record(object):
                     v.hit()
                     rec = seen.get(tok)
                     if rec is None:
+                        pos = bisect_right(numbers, start + 1)
                         rec = seen[tok] = dict(
                             path=tok, kind=kind, status=status, mentions=0,
-                            provenance_ruling=_nearest_ruling(ruling_index, rel,
-                                                              start + 1),
+                            provenance_ruling=by_line[numbers[pos - 1]] if pos else None,
                             body="", file=rel,
                             anchor="first mentioned in %s" % rel,
                             locator=raw, line=start + 1,
@@ -877,16 +902,6 @@ def _minus_sub_paragraphs(body, body_start, subs):
         for k in range(first, first + n + 1):
             owned.add(k)
     return "\n".join(ln for k, ln in enumerate(body) if k not in owned)
-
-
-def _nearest_ruling(ruling_index, rel, line):
-    best = None
-    for r in ruling_index:
-        if r["file"] != rel or r["line"] > line:
-            continue
-        if best is None or r["line"] > best["line"]:
-            best = r
-    return best["anchor"] if best else None
 
 
 def _line_of(lines, needle):

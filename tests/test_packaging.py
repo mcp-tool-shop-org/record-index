@@ -24,7 +24,7 @@ MODULES = sorted(f for f in os.listdir(PKG) if f.endswith(".py"))
 
 #: Everything the package is allowed to import. All stdlib.
 STDLIB_ALLOWED = {
-    "argparse", "ast", "codecs", "datetime", "hashlib", "io", "json", "os",
+    "argparse", "ast", "bisect", "codecs", "contextlib", "datetime", "hashlib", "io", "json", "os",
     "re", "sqlite3", "sys", "traceback", "unicodedata",
 }
 
