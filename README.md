@@ -25,9 +25,9 @@ rather than the six hundred it would have skimmed.
 The markdown stays canonical. The index is derived, regenerated on every fold, gated by a
 four-leg `verify`, and **wrong by definition the day it is hand-edited**.
 
-## Status — v0.1.2 on PyPI
+## Status — v0.1.3 on PyPI
 
-**On PyPI as `0.1.2`** (`pip install record-index`), published via OIDC Trusted Publishing
+**On PyPI as `0.1.3`** (`pip install record-index`), published via OIDC Trusted Publishing
 (`release.yml` fires on `v*` tag pushes and manual `workflow_dispatch`; nothing publishes on
 regular pushes).
 

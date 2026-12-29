@@ -47,9 +47,9 @@ and it is the second consumer.
 
 ## Where it is
 
-| | Current (`v0.1.2`) |
+| | Current (`v0.1.3`) |
 |---|---|
-| Package version | `0.1.2` on PyPI (`pip install record-index`) |
+| Package version | `0.1.3` on PyPI (`pip install record-index`) |
 | Interpreters in CI | 3.11 and 3.13 (`ruff`, strict `mypy`, `pytest -W error`) |
 | Runtime dependencies | 0 — `sqlite3` + `re` + `json`, all stdlib |
 | Consumers | 2 — facet and armature |

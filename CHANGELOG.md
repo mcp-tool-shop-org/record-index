@@ -5,6 +5,18 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-29
+
+### Security & Reliability
+
+- **Atomic SQLite index builds & query error propagation ([#16](https://github.com/mcp-tool-shop-org/record-index/pull/16)):** Replaced destructive in-place builds with atomic staged swaps so failed builds never corrupt valid databases, tightened SQL/path validation in `conventions.py` and `index.py`, and ensured query errors exit non-zero cleanly.
+- **Strict typing & PEP 561 marker ([#16](https://github.com/mcp-tool-shop-org/record-index/pull/16)):** Shipped `record_index/py.typed` and hardened `mypy --strict` coverage across all modules (`537` tests passing under `pytest -W error`, `96%` coverage).
+
+### Performance, CLI & Accessibility
+
+- **Parser/index performance & CLI/docs parity ([#16](https://github.com/mcp-tool-shop-org/record-index/pull/16)):** Improved parse/index throughput and aligned CLI exit codes, certificate output, and handbook documentation.
+- **Docs site WCAG 2.2 AA (`@mcptoolshop/site-theme@^2.4.2`, [#16](https://github.com/mcp-tool-shop-org/record-index/pull/16)):** Upgraded `@mcptoolshop/site-theme` to `^2.4.2`, fixed Starlight search button label/border contrast (`Search.astro`), and made handbook tables keyboard-scrollable (`MarkdownContent.astro`).
+
 ## [0.1.2] - 2026-12-29
 
 ### Performance

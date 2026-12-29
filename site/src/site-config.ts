@@ -18,7 +18,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://github.com/mcp-tool-shop-org" style="color:var(--color-muted);text-decoration:underline">mcp-tool-shop-org</a>. Counters on this page are dated; the repo carries the live ones.',
 
   hero: {
-    badge: 'v0.1.2 on PyPI · 2 consumers · stdlib only · 5 known defects, pinned',
+    badge: 'v0.1.3 on PyPI · 2 consumers · stdlib only · 5 known defects, pinned',
     headline: 'Query the record',
     headlineAccent: 'instead of reading it.',
     description:
@@ -67,10 +67,10 @@ export const config: DefaultSiteConfig = {
       id: 'numbers',
       title: 'The numbers, as measured',
       subtitle:
-        'Measured against package v0.1.2, not estimated. Where a defect remains open, the row says so rather than leaving it off.',
-      columns: ['Counter', 'Measured (v0.1.2)'],
+        'Measured against package v0.1.3, not estimated. Where a defect remains open, the row says so rather than leaving it off.',
+      columns: ['Counter', 'Measured (v0.1.3)'],
       rows: [
-        ['Package version', '0.1.2 — published on PyPI via OIDC Trusted Publishing (`v*` tags and `workflow_dispatch`)'],
+        ['Package version', '0.1.3 — published on PyPI via OIDC Trusted Publishing (`v*` tags and `workflow_dispatch`)'],
         [
           'Interpreters in CI',
           '3.11 and 3.13 — the floor requires-python declares and the ceiling the classifiers claim, with ruff, strict mypy, and pytest -W error',
