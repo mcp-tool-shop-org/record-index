@@ -59,3 +59,18 @@ def test_expressive_code_focus_ring_contrast() -> None:
 
     assert ".expressive-code pre:focus-visible" in css
     assert "outline: 3px solid var(--ec-focusBrd);" in css
+
+
+def test_starlight_search_persistent_live_status_and_visible_label() -> None:
+    """f3158215 & 1468907c: pre-mounted live status region and persistent search label."""
+    search_src = (ROOT / "site" / "src" / "components" / "Search.astro").read_text(
+        encoding="utf-8"
+    )
+    assert "data-st-search-status" in search_src
+    assert 'role="status"' in search_src
+    assert 'aria-live="polite"' in search_src
+    assert 'aria-atomic="true"' in search_src
+    assert "characterData: true" in search_src
+    assert "setAttribute('role', 'status')" not in search_src
+    assert "data-st-search-label" in search_src
+    assert "Search documentation" in search_src
