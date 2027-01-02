@@ -1,18 +1,14 @@
 # record-index: how it works
 
-Mapped at 2026-12-29 from commit d1ab642 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 435213e by Atlas 1.28.0.
 
 ## What this is
 
 7 parts, mostly Python (28 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
 
-## What changed since 2026-12-29 (0e4e01e)
+## What changed since 2026-12-29 (d1ab642)
 
-- README.md is now also read by tests/test_packaging.py.
-- SECURITY.md is now read by tests/test_packaging.py.
-- site/src/content/docs/handbook/getting-started.md is now read by tests/test_packaging.py.
-- And 3 more new writers and readers of places.
-- 3 files added and 37 changed content, across 5 parts.
+Nothing structural changed since 2026-12-29; 26 files changed content.
 
 ## What comes in
 

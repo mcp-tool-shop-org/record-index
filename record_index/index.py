@@ -443,7 +443,7 @@ def verify(
         con_b = sqlite3.connect(":memory:")
         try:
             _populate(con_a, rec)
-            _populate(con_b, rec)
+            _populate(con_b, Record(rec.root, rec.conv, rec.mech))
             ba = con_a.serialize()
             bb = con_b.serialize()
             if ba == bb:

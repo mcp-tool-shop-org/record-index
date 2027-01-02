@@ -90,19 +90,6 @@ class ArcRuleDict(TypedDict, total=False):
     leading: bool
 
 
-class AuthorityDict(TypedDict):
-    pattern: str
-    named: str
-    default: str
-
-
-class ClaimFamilyDict(TypedDict):
-    label: str
-    kind: str
-    unit: str
-    pattern: str
-
-
 class HandoffCoverageDict(TypedDict):
     arc: str
     lo: int
@@ -160,11 +147,13 @@ MAY_BE_EMPTY: frozenset[str] = frozenset((
     "corpora.prose_files", "corpora.profile_files", "corpora.sweep_extra_files",
     "corpora.sweep_extra_dirs", "corpora.experiments_table",
     "discovery.topical_ruling_files", "discovery.spec_file_fragments",
-    "laws.paid_for_by", "sweep.current_state_extra", "sweep.historical_extra",
+    "laws.paid_for_by", "sweep.current_state_dirs", "sweep.historical_dirs",
+    "sweep.current_state_extra", "sweep.historical_extra",
     "sweep.self_reference_exclude", "sweep.bannered", "sweep.split_at_release",
     "verify.count_checks", "verify.sequences", "verify.handoff_coverage",
     "verify.experiment_coverage", "verify.seeded", "vocabularies.phenomenon_markers",
-    "headers.addenda", "headers.amendment",
+    "vocabularies.supersede_verbs", "headers.addenda", "headers.amendment",
+    "headers.handoff",
 ))
 
 
@@ -378,6 +367,143 @@ def _dig(doc: Any, path: str) -> tuple[Any, bool]:
     return cur, True
 
 
+def _is_empty_sentinel(val: Any) -> bool:
+    return val in ((), [], {}, "", None)
+
+
+def _require_str(val: Any, field: str) -> str:
+    if not isinstance(val, str):
+        raise ConventionsError(
+            "%s must be a string; got %s" % (field, type(val).__name__),
+            hint="set %s to a string in conventions.json" % field,
+        )
+    return val
+
+
+def _require_int(val: Any, field: str) -> int:
+    if isinstance(val, bool) or not isinstance(val, int):
+        raise ConventionsError(
+            "%s must be an integer; got %s" % (field, type(val).__name__),
+            hint="set %s to an integer in conventions.json" % field,
+        )
+    return val
+
+
+def _require_list(val: Any, field: str) -> list[Any]:
+    if not isinstance(val, list):
+        raise ConventionsError(
+            "%s must be a JSON array; got %s" % (field, type(val).__name__),
+            hint="set %s to a JSON array in conventions.json" % field,
+        )
+    return val
+
+
+def _require_dict(val: Any, field: str) -> dict[str, Any]:
+    if not isinstance(val, dict):
+        raise ConventionsError(
+            "%s must be a JSON object; got %s" % (field, type(val).__name__),
+            hint="set %s to a JSON object in conventions.json" % field,
+        )
+    return val
+
+
+def _require_str_list(val: Any, field: str) -> list[str]:
+    return [_require_str(item, field) for item in _require_list(val, field)]
+
+
+def _require_str_dict(val: Any, field: str) -> dict[str, str]:
+    obj = _require_dict(val, field)
+    return {_require_str(k, field): _require_str(v, field) for k, v in obj.items()}
+
+
+def _compile_re(val: Any, field: str) -> re.Pattern[str]:
+    return re.compile(_require_str(val, field))
+
+
+def _validate_arc_rule(rule: Any, field: str) -> ArcRuleDict:
+    obj = _require_dict(rule, field)
+    if "strip_from" in obj:
+        strip_val = _require_str(obj["strip_from"], "%s.strip_from" % field)
+        if not strip_val:
+            raise ConventionsError(
+                "%s.strip_from must be non-empty" % field,
+                hint='set %s to {"strip_from": "..."} or {"leading": true}' % field,
+            )
+        re.compile(r"-?" + strip_val)
+        return {"strip_from": strip_val}
+    if "leading" in obj:
+        leading_val = obj["leading"]
+        if not isinstance(leading_val, bool) or not leading_val:
+            raise ConventionsError(
+                "%s declares no known rule: %r" % (field, rule),
+                hint='set %s to {"strip_from": "..."} or {"leading": true}' % field,
+            )
+        return {"leading": True}
+    raise ConventionsError(
+        "%s declares no known rule: %r" % (field, rule),
+        hint='set %s to {"strip_from": "..."} or {"leading": true}' % field,
+    )
+
+
+def _apply_arc_rule(rule: ArcRuleDict, field: str, filename: str) -> str:
+    if "strip_from" in rule:
+        return re.split(
+            r"-?" + rule["strip_from"], filename, maxsplit=1
+        )[0].rstrip("-")
+    if rule.get("leading"):
+        return filename.split("-", 1)[0]
+    raise ConventionsError(
+        "%s declares no known rule: %r" % (field, rule),
+        hint='set %s to {"strip_from": "..."} or {"leading": true}' % field,
+    )
+
+
+def _validate_handoff_coverage(
+    val: Any,
+    field: str,
+) -> HandoffCoverageDict | None:
+    if _is_empty_sentinel(val):
+        return None
+    obj = _require_dict(val, field)
+    for req in ("arc", "lo", "hi", "expect_missing"):
+        if req not in obj:
+            raise ConventionsError(
+                "%s is missing required key %r" % (field, req),
+                hint="declare arc, lo, hi, and expect_missing in %s" % field,
+            )
+    return {
+        "arc": _require_str(obj["arc"], "%s.arc" % field),
+        "lo": _require_int(obj["lo"], "%s.lo" % field),
+        "hi": _require_int(obj["hi"], "%s.hi" % field),
+        "expect_missing": [
+            _require_int(x, "%s.expect_missing" % field)
+            for x in _require_list(obj["expect_missing"], "%s.expect_missing" % field)
+        ],
+    }
+
+
+def _validate_experiment_coverage(
+    val: Any,
+    field: str,
+) -> ExperimentCoverageDict | None:
+    if _is_empty_sentinel(val):
+        return None
+    obj = _require_dict(val, field)
+    for req in ("lo", "hi"):
+        if req not in obj:
+            raise ConventionsError(
+                "%s is missing required key %r" % (field, req),
+                hint="declare lo and hi (and optional prefix) in %s" % field,
+            )
+    out: ExperimentCoverageDict = {
+        "lo": _require_int(obj["lo"], "%s.lo" % field),
+        "hi": _require_int(obj["hi"], "%s.hi" % field),
+    }
+    if "prefix" in obj:
+        out["prefix"] = _require_str(obj["prefix"], "%s.prefix" % field)
+    return out
+
+
 class Conventions:
     """One repo's declaration, validated, with its patterns compiled once."""
 
@@ -457,14 +583,15 @@ class Conventions:
 
     def _compile(self, d: dict[str, Any], active_field: list[str]) -> None:
         active_field[0] = "repo.name"
-        self.name = d["repo"]["name"]
+        self.name = _require_str(d["repo"]["name"], "repo.name")
         active_field[0] = "repo.db_rel"
         self.db_rel = validate_rel_path(d["repo"]["db_rel"], "repo.db_rel")
         active_field[0] = "repo.db_env"
-        self.db_env = d["repo"]["db_env"]
+        self.db_env = _require_str(d["repo"]["db_env"], "repo.db_env")
         active_field[0] = "markers"
         self.markers = tuple(
-            validate_rel_path(m, "markers") for m in d["markers"]
+            validate_rel_path(m, "markers")
+            for m in _require_list(d["markers"], "markers")
         )
 
         c = d["corpora"]
@@ -475,70 +602,84 @@ class Conventions:
         active_field[0] = "corpora.record_roots"
         self.record_roots = [
             validate_rel_path(p, "corpora.record_roots", allow_dot=True)
-            for p in c["record_roots"]
+            for p in _require_list(c["record_roots"], "corpora.record_roots")
         ]
         active_field[0] = "corpora.record_top_files"
         self.record_top_files = [
             validate_rel_path(p, "corpora.record_top_files")
-            for p in c["record_top_files"]
+            for p in _require_list(c["record_top_files"], "corpora.record_top_files")
         ]
         active_field[0] = "corpora.law_files"
         self.law_files = [
             validate_rel_path(p, "corpora.law_files")
-            for p in c["law_files"]
+            for p in _require_list(c["law_files"], "corpora.law_files")
         ]
         active_field[0] = "corpora.prose_files"
         self.prose_files = [
             validate_rel_path(p, "corpora.prose_files")
-            for p in c["prose_files"]
+            for p in _require_list(c["prose_files"], "corpora.prose_files")
         ]
         active_field[0] = "corpora.profile_files"
         self.profile_files = [
             validate_rel_path(p, "corpora.profile_files")
-            for p in c["profile_files"]
+            for p in _require_list(c["profile_files"], "corpora.profile_files")
         ]
         active_field[0] = "corpora.experiments_table"
         self.experiments_table = (
-            validate_rel_path(c["experiments_table"], "corpora.experiments_table")
-            if c["experiments_table"] else None
+            None if _is_empty_sentinel(c["experiments_table"])
+            else validate_rel_path(c["experiments_table"], "corpora.experiments_table")
         )
         active_field[0] = "corpora.sweep_extra_files"
         self.sweep_extra_files = [
             validate_rel_path(p, "corpora.sweep_extra_files")
-            for p in c["sweep_extra_files"]
+            for p in _require_list(c["sweep_extra_files"], "corpora.sweep_extra_files")
         ]
         active_field[0] = "corpora.sweep_extra_dirs"
         self.sweep_extra_dirs = [
             validate_rel_path(p, "corpora.sweep_extra_dirs", allow_dot=True)
-            for p in c["sweep_extra_dirs"]
+            for p in _require_list(c["sweep_extra_dirs"], "corpora.sweep_extra_dirs")
         ]
 
         v = d["discovery"]
         active_field[0] = "discovery.ruling_doc"
-        self.ruling_doc_re = re.compile(v["ruling_doc"])
+        self.ruling_doc_re = _compile_re(v["ruling_doc"], "discovery.ruling_doc")
         active_field[0] = "discovery.kickoff_doc"
-        self.kickoff_doc_re = re.compile(v["kickoff_doc"])
+        self.kickoff_doc_re = _compile_re(v["kickoff_doc"], "discovery.kickoff_doc")
         active_field[0] = "discovery.ruling_arc"
-        self.ruling_arc = v["ruling_arc"]
+        self.ruling_arc = _validate_arc_rule(v["ruling_arc"], "discovery.ruling_arc")
         active_field[0] = "discovery.kickoff_arc"
-        self.kickoff_arc = v["kickoff_arc"]
+        self.kickoff_arc = _validate_arc_rule(v["kickoff_arc"], "discovery.kickoff_arc")
         active_field[0] = "discovery.experiment_prefix"
-        self.experiment_prefix_re = re.compile(v["experiment_prefix"])
+        self.experiment_prefix_re = _compile_re(
+            v["experiment_prefix"], "discovery.experiment_prefix"
+        )
         active_field[0] = "discovery.experiment_file"
-        self.experiment_file_re = re.compile(v["experiment_file"])
+        self.experiment_file_re = _compile_re(
+            v["experiment_file"], "discovery.experiment_file"
+        )
         active_field[0] = "discovery.spec_file_fragments"
-        self.spec_file_fragments = list(v["spec_file_fragments"])
+        self.spec_file_fragments = _require_str_list(
+            v["spec_file_fragments"], "discovery.spec_file_fragments"
+        )
         for frag in self.spec_file_fragments:
             re.compile(frag)
         active_field[0] = "discovery.report_file_fragment"
-        self.report_file_fragment = v["report_file_fragment"]
+        self.report_file_fragment = _require_str(
+            v["report_file_fragment"], "discovery.report_file_fragment"
+        )
         active_field[0] = "discovery.topical_ruling_files"
         self.topical_ruling_files = []
-        for entry in v["topical_ruling_files"]:
-            arc_name, rel_path = entry
-            self.topical_ruling_files.append(
-                (arc_name, validate_rel_path(rel_path, "discovery.topical_ruling_files"))
-            )
+        for entry in _require_list(
+            v["topical_ruling_files"], "discovery.topical_ruling_files"
+        ):
+            if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+                raise ConventionsError(
+                    "discovery.topical_ruling_files entries must be [arc, path] pairs",
+                    hint="use [arc, rel_path] pairs in discovery.topical_ruling_files",
+                )
+            arc_name = _require_str(entry[0], "discovery.topical_ruling_files")
+            rel_path = validate_rel_path(entry[1], "discovery.topical_ruling_files")
+            self.topical_ruling_files.append((arc_name, rel_path))
 
         h = d["headers"]
         # ⚑ A LIST, not a pattern (S02 step-2 ruling, answer 3). A shared tool
@@ -547,98 +688,194 @@ class Conventions:
         # armature's early ruling documents write `## N. RULING -` and its
         # closing ones write `## Ruling N`.
         active_field[0] = "headers.ruling"
-        self.ruling_hdrs = [re.compile(p) for p in h["ruling"]]
+        self.ruling_hdrs = [
+            _compile_re(p, "headers.ruling")
+            for p in _require_list(h["ruling"], "headers.ruling")
+        ]
         active_field[0] = "headers.addenda"
-        self.addenda_hdrs = [re.compile(p) for p in h["addenda"]]
+        self.addenda_hdrs = [
+            _compile_re(p, "headers.addenda")
+            for p in _require_list(h["addenda"], "headers.addenda")
+        ]
         active_field[0] = "headers.amendment"
-        self.amendment_hdrs = [re.compile(p) for p in h["amendment"]]
+        self.amendment_hdrs = [
+            _compile_re(p, "headers.amendment")
+            for p in _require_list(h["amendment"], "headers.amendment")
+        ]
         active_field[0] = "headers.handoff"
-        self.handoff_hdrs = [re.compile(p) for p in h["handoff"]]
+        self.handoff_hdrs = [
+            _compile_re(p, "headers.handoff")
+            for p in _require_list(h["handoff"], "headers.handoff")
+        ]
         active_field[0] = "headers.sub_ruling"
-        self.sub_ruling_re = re.compile(h["sub_ruling"])
+        self.sub_ruling_re = _compile_re(h["sub_ruling"], "headers.sub_ruling")
         active_field[0] = "headers.sub_closure"
-        self.sub_closure_re = re.compile(h["sub_closure"])
+        self.sub_closure_re = _compile_re(h["sub_closure"], "headers.sub_closure")
 
         b = d["vocabularies"]
         active_field[0] = "vocabularies.verdicts"
-        self.verdicts = list(b["verdicts"])
+        self.verdicts = _require_str_list(b["verdicts"], "vocabularies.verdicts")
         active_field[0] = "vocabularies.authority"
-        self.authority_re = re.compile(b["authority"]["pattern"])
-        self.authority_named = b["authority"]["named"]
-        self.authority_default = b["authority"]["default"]
+        auth = _require_dict(b["authority"], "vocabularies.authority")
+        for req in ("pattern", "named", "default"):
+            if req not in auth:
+                raise ConventionsError(
+                    "vocabularies.authority is missing required key %r" % req,
+                    hint="declare pattern, named, and default in vocabularies.authority",
+                )
+        self.authority_re = _compile_re(auth["pattern"], "vocabularies.authority.pattern")
+        self.authority_named = _require_str(auth["named"], "vocabularies.authority.named")
+        self.authority_default = _require_str(
+            auth["default"], "vocabularies.authority.default"
+        )
         active_field[0] = "vocabularies.experiment_status"
-        self.experiment_status = list(b["experiment_status"])
+        self.experiment_status = _require_str_list(
+            b["experiment_status"], "vocabularies.experiment_status"
+        )
         active_field[0] = "vocabularies.status_words"
         self.status_words = []
-        for entry in b["status_words"]:
-            sname, spat = entry
+        for entry in _require_list(b["status_words"], "vocabularies.status_words"):
+            if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+                raise ConventionsError(
+                    "vocabularies.status_words entries must be [name, pattern] pairs",
+                    hint="use [name, regex] pairs in vocabularies.status_words",
+                )
+            sname = _require_str(entry[0], "vocabularies.status_words")
+            spat = _require_str(entry[1], "vocabularies.status_words")
             re.compile(spat)
             self.status_words.append((sname, spat))
         active_field[0] = "vocabularies.artifact_kinds"
-        self.artifact_kinds = dict(b["artifact_kinds"])
+        self.artifact_kinds = _require_str_dict(
+            b["artifact_kinds"], "vocabularies.artifact_kinds"
+        )
         active_field[0] = "vocabularies.artifact_extensions"
-        self.artifact_extensions = list(b["artifact_extensions"])
+        self.artifact_extensions = _require_str_list(
+            b["artifact_extensions"], "vocabularies.artifact_extensions"
+        )
         active_field[0] = "vocabularies.phenomenon_markers"
         self.phenomenon_markers = []
-        for entry in b["phenomenon_markers"]:
-            mname, mpat = entry
+        for entry in _require_list(
+            b["phenomenon_markers"], "vocabularies.phenomenon_markers"
+        ):
+            if not isinstance(entry, (list, tuple)) or len(entry) != 2:
+                raise ConventionsError(
+                    "vocabularies.phenomenon_markers entries must be [name, pattern] pairs",
+                    hint="use [name, regex] pairs in vocabularies.phenomenon_markers",
+                )
+            mname = _require_str(entry[0], "vocabularies.phenomenon_markers")
+            mpat = _require_str(entry[1], "vocabularies.phenomenon_markers")
             re.compile(mpat)
             self.phenomenon_markers.append((mname, mpat))
         active_field[0] = "vocabularies.supersede_verbs"
-        self.supersede_verbs = list(b["supersede_verbs"])
+        self.supersede_verbs = _require_str_list(
+            b["supersede_verbs"], "vocabularies.supersede_verbs"
+        )
+        for verb in self.supersede_verbs:
+            re.compile(verb)
 
         active_field[0] = "laws.paid_for_by"
         self.paid_for_by_re = (
-            re.compile(d["laws"]["paid_for_by"]) if d["laws"]["paid_for_by"] else None
+            None if _is_empty_sentinel(d["laws"]["paid_for_by"])
+            else _compile_re(d["laws"]["paid_for_by"], "laws.paid_for_by")
         )
 
         s = d["sweep"]
         active_field[0] = "sweep.current_state_files"
-        self.current_state_files = set(s["current_state_files"])
+        self.current_state_files = set(
+            _require_str_list(s["current_state_files"], "sweep.current_state_files")
+        )
         active_field[0] = "sweep.current_state_dirs"
-        self.current_state_dirs = tuple(s["current_state_dirs"])
+        self.current_state_dirs = tuple(
+            _require_str_list(s["current_state_dirs"], "sweep.current_state_dirs")
+        )
         active_field[0] = "sweep.historical_dirs"
-        self.historical_dirs = tuple(s["historical_dirs"])
+        self.historical_dirs = tuple(
+            _require_str_list(s["historical_dirs"], "sweep.historical_dirs")
+        )
         active_field[0] = "sweep.bannered"
         self.bannered = (
-            validate_rel_path(s["bannered"], "sweep.bannered") if s["bannered"] else None
+            None if _is_empty_sentinel(s["bannered"])
+            else validate_rel_path(s["bannered"], "sweep.bannered")
         )
         active_field[0] = "sweep.banner"
-        self.banner_re = re.compile(s["banner"])
+        self.banner_re = _compile_re(s["banner"], "sweep.banner")
         active_field[0] = "sweep.split_at_release"
         self.split_at_release = (
-            validate_rel_path(s["split_at_release"], "sweep.split_at_release")
-            if s["split_at_release"] else None
+            None if _is_empty_sentinel(s["split_at_release"])
+            else validate_rel_path(s["split_at_release"], "sweep.split_at_release")
         )
         active_field[0] = "sweep.current_state_extra"
-        self.current_state_extra = dict(s["current_state_extra"])
+        self.current_state_extra = (
+            {} if _is_empty_sentinel(s["current_state_extra"])
+            else _require_str_dict(s["current_state_extra"], "sweep.current_state_extra")
+        )
         active_field[0] = "sweep.historical_extra"
-        self.historical_extra = dict(s["historical_extra"])
+        self.historical_extra = (
+            {} if _is_empty_sentinel(s["historical_extra"])
+            else _require_str_dict(s["historical_extra"], "sweep.historical_extra")
+        )
         active_field[0] = "sweep.self_reference_exclude"
-        self.self_reference_exclude = tuple(s["self_reference_exclude"])
+        self.self_reference_exclude = tuple(
+            _require_str_list(
+                s["self_reference_exclude"], "sweep.self_reference_exclude"
+            )
+        )
         active_field[0] = "sweep.claim_families"
-        self.claim_families = [
-            (f["label"], f["kind"], f["unit"], re.compile(f["pattern"]))
-            for f in s["claim_families"]
-        ]
+        self.claim_families = []
+        for f in _require_list(s["claim_families"], "sweep.claim_families"):
+            fobj = _require_dict(f, "sweep.claim_families")
+            for req in ("label", "kind", "unit", "pattern"):
+                if req not in fobj:
+                    raise ConventionsError(
+                        "sweep.claim_families entry is missing required key %r" % req,
+                        hint="declare label, kind, unit, and pattern in sweep.claim_families",
+                    )
+            self.claim_families.append((
+                _require_str(fobj["label"], "sweep.claim_families.label"),
+                _require_str(fobj["kind"], "sweep.claim_families.kind"),
+                _require_str(fobj["unit"], "sweep.claim_families.unit"),
+                _compile_re(fobj["pattern"], "sweep.claim_families.pattern"),
+            ))
 
         y = d["verify"]
         active_field[0] = "verify.count_checks"
         self.count_checks = []
-        for entry in y["count_checks"]:
-            cname, crel, cpat, ctable, cwhere = entry
-            validate_rel_path(crel, "verify.count_checks")
+        for entry in _require_list(y["count_checks"], "verify.count_checks"):
+            if not isinstance(entry, (list, tuple)) or len(entry) != 5:
+                raise ConventionsError(
+                    "verify.count_checks entries must be 5-element arrays",
+                    hint="use [name, file, regex, table, where] in verify.count_checks",
+                )
+            cname = _require_str(entry[0], "verify.count_checks")
+            crel = validate_rel_path(entry[1], "verify.count_checks")
+            cpat = _require_str(entry[2], "verify.count_checks")
+            ctable = _require_str(entry[3], "verify.count_checks")
+            cwhere = _require_str(entry[4], "verify.count_checks")
             re.compile(cpat)
             parse_count_where(ctable, cwhere)
             self.count_checks.append((cname, crel, cpat, ctable, cwhere))
         active_field[0] = "verify.sequences"
-        self.sequences = [
-            (arc, kind, int(lo), int(hi)) for arc, kind, lo, hi in y["sequences"]
-        ]
+        self.sequences = []
+        for seq in _require_list(y["sequences"], "verify.sequences"):
+            if not isinstance(seq, (list, tuple)) or len(seq) != 4:
+                raise ConventionsError(
+                    "verify.sequences entries must be [arc, kind, lo, hi]",
+                    hint="use [arc, kind, lo, hi] in verify.sequences",
+                )
+            self.sequences.append((
+                _require_str(seq[0], "verify.sequences"),
+                _require_str(seq[1], "verify.sequences"),
+                _require_int(seq[2], "verify.sequences"),
+                _require_int(seq[3], "verify.sequences"),
+            ))
         active_field[0] = "verify.handoff_coverage"
-        self.handoff_coverage = y["handoff_coverage"] or None
+        self.handoff_coverage = _validate_handoff_coverage(
+            y["handoff_coverage"], "verify.handoff_coverage"
+        )
         active_field[0] = "verify.experiment_coverage"
-        self.experiment_coverage = y["experiment_coverage"] or None
+        self.experiment_coverage = _validate_experiment_coverage(
+            y["experiment_coverage"], "verify.experiment_coverage"
+        )
         # ⚑ THE SHAPE IS PRESERVED, NOT NORMALISED. A seeded row is
         # (question, phrase, target) where `target` is a BARE (file, anchor)
         # tuple for the ordinary one-target case and a LIST of them where a
@@ -650,33 +887,48 @@ class Conventions:
         # is, not here.
         active_field[0] = "verify.seeded"
         self.seeded = []
-        for r in y["seeded"]:
+        for r in _require_list(y["seeded"], "verify.seeded"):
+            if not isinstance(r, (list, tuple)) or len(r) != 3:
+                raise ConventionsError(
+                    "verify.seeded rows must be [question, phrase, target]",
+                    hint="use [question, phrase, target] in verify.seeded",
+                )
+            q_label = _require_str(r[0], "verify.seeded")
+            q_phrase = _require_str(r[1], "verify.seeded")
             tgt = r[2]
+            if not isinstance(tgt, (list, tuple)):
+                raise ConventionsError(
+                    "a seeded target is (file, anchor); got %r in row %r"
+                    % (tgt, q_label),
+                    hint="each verify.seeded target must be a 2-element [file, anchor] pair",
+                )
             multi = bool(tgt) and isinstance(tgt[0], (list, tuple))
             if multi:
                 pairs: list[tuple[str, str | None]] = []
                 for t in tgt:
-                    if len(t) != 2:
+                    if not isinstance(t, (list, tuple)) or len(t) != 2:
                         raise ConventionsError(
                             "a seeded target is (file, anchor); got %r in row %r"
-                            % (tuple(t), r[0]),
+                            % (t, q_label),
                             hint=(
                                 "each verify.seeded target must be a "
                                 "2-element [file, anchor] pair"
                             ),
                         )
-                    pairs.append((validate_rel_path(t[0], "verify.seeded"), t[1]))
+                    anchor = None if t[1] is None else _require_str(t[1], "verify.seeded")
+                    pairs.append((validate_rel_path(t[0], "verify.seeded"), anchor))
                 value: SeededTarget = pairs
             else:
                 pair = tuple(tgt)
                 if len(pair) != 2:
                     raise ConventionsError(
                         "a seeded target is (file, anchor); got %r in row %r"
-                        % (pair, r[0]),
+                        % (pair, q_label),
                         hint="each verify.seeded target must be a 2-element [file, anchor] pair",
                     )
-                value = (validate_rel_path(pair[0], "verify.seeded"), pair[1])
-            self.seeded.append((r[0], r[1], value))
+                anchor = None if pair[1] is None else _require_str(pair[1], "verify.seeded")
+                value = (validate_rel_path(pair[0], "verify.seeded"), anchor)
+            self.seeded.append((q_label, q_phrase, value))
 
     # -- validation ---------------------------------------------------------
 
@@ -739,16 +991,7 @@ class Conventions:
         grouping that made the prefix attractive is served by `experiment`
         below, which costs nothing because it is not part of any key.
         """
-        rule = self.ruling_arc
-        if "strip_from" in rule:
-            return re.split(r"-?" + rule["strip_from"], filename,
-                            maxsplit=1)[0].rstrip("-")
-        if rule.get("leading"):
-            return filename.split("-", 1)[0]
-        raise ConventionsError(
-            "discovery.ruling_arc declares no known rule: %r" % (rule,),
-            hint='set discovery.ruling_arc to {"strip_from": "..."} or {"leading": true}',
-        )
+        return _apply_arc_rule(self.ruling_arc, "discovery.ruling_arc", filename)
 
     def arc_of_kickoff_doc(self, filename: str) -> str:
         """Deliberately a DIFFERENT rule from the ruling one, and declared as
@@ -759,16 +1002,7 @@ class Conventions:
         would break every existing anchor. The asymmetry is real; making it two
         declared fields is what stops it being a surprise.
         """
-        rule = self.kickoff_arc
-        if rule.get("leading"):
-            return filename.split("-", 1)[0]
-        if "strip_from" in rule:
-            return re.split(r"-?" + rule["strip_from"], filename,
-                            maxsplit=1)[0].rstrip("-")
-        raise ConventionsError(
-            "discovery.kickoff_arc declares no known rule: %r" % (rule,),
-            hint='set discovery.kickoff_arc to {"strip_from": "..."} or {"leading": true}',
-        )
+        return _apply_arc_rule(self.kickoff_arc, "discovery.kickoff_arc", filename)
 
     def experiment_of(self, filename: str) -> str | None:
         """The GROUPING key - the `E\\d\\d` prefix, a non-key column.

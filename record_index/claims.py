@@ -20,6 +20,7 @@ from .index import open_readonly
 from .parse import Record
 
 ARC_RE: re.Pattern[str] = re.compile(r"\bE(\d\d)\b")
+_DIGITS_RE: re.Pattern[str] = re.compile(r"(\d+)")
 
 #: Anything count-claim-SHAPED. What this matches and no family parses is
 #: reported as unparseable rather than guessed at.
@@ -115,6 +116,12 @@ def classify_document(rec: Record, rel: str, line: int) -> tuple[str, str]:
     return _classify_document(rec, rel, line)
 
 
+def _arc_pattern_for(rec: Record) -> re.Pattern[str]:
+    """Derive a word-bounded arc matcher from the repo's declared experiment_prefix."""
+    inner = rec.conv.experiment_prefix_re.pattern.removeprefix("^").removesuffix("$")
+    return re.compile(r"\b(?:" + inner + r")\b")
+
+
 def measurements(con: sqlite3.Connection) -> dict[tuple[str, str], MeasurementEntry]:
     """Every count this sweep can check, read from the index."""
     m: dict[tuple[str, str], MeasurementEntry] = {}
@@ -126,10 +133,16 @@ def measurements(con: sqlite3.Connection) -> dict[tuple[str, str], MeasurementEn
     for arc, n, mx in con.execute(
             "SELECT arc, COUNT(*), MAX(number) FROM handoffs GROUP BY arc"):
         m[(arc, "handoff")] = {"count": n, "max": mx}
-    row = con.execute(
-        "SELECT COUNT(*), MAX(CAST(substr(id,2) AS INTEGER)) FROM experiments"
-    ).fetchone()
-    m[("*", "experiment")] = {"count": row[0], "max": row[1]}
+    exp_ids = [r[0] for r in con.execute("SELECT id FROM experiments")]
+    exp_nums = [
+        int(dm.group(1))
+        for eid in exp_ids
+        if (dm := _DIGITS_RE.search(eid))
+    ]
+    m[("*", "experiment")] = {
+        "count": len(exp_ids),
+        "max": max(exp_nums) if exp_nums else None,
+    }
     return m
 
 
@@ -144,6 +157,7 @@ def claims(rec: Record, db_path: str) -> int:
     unparseable: list[tuple[str, int, str, str]] = []
     families_seen: dict[str, list[str]] = {}
 
+    arc_re = _arc_pattern_for(rec)
     with rec.snapshot_reads():
         banner_line = (
             _banner_line(rec, conv.bannered)
@@ -174,12 +188,11 @@ def claims(rec: Record, db_path: str) -> int:
                         if kind == "experiment":
                             arc = "*"
                         else:
-                            pre = ARC_RE.findall(ln[:m.end()])
+                            pre = [am.group(0) for am in arc_re.finditer(ln[:m.end()])]
                             if pre:
-                                arc = "E" + pre[-1]
+                                arc = pre[-1]
                             else:
-                                fn = ARC_RE.match(os.path.basename(rel))
-                                arc = "E" + fn.group(1) if fn else None
+                                arc = conv.experiment_of(os.path.basename(rel))
                         if arc is None:
                             unparseable.append((rel, i, m.group(0),
                                                 "no arc attributable on this line"))

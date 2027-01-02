@@ -192,7 +192,6 @@ def test_the_set_of_fields_that_refuse_emptiness_is_the_one_measured():
         "discovery.report_file_fragment",
         "discovery.ruling_arc",
         "discovery.ruling_doc",
-        "headers.handoff",
         "headers.ruling",
         "headers.sub_closure",
         "headers.sub_ruling",
@@ -202,28 +201,16 @@ def test_the_set_of_fields_that_refuse_emptiness_is_the_one_measured():
         "repo.name",
         "sweep.banner",
         "sweep.claim_families",
-        "sweep.current_state_dirs",
         "sweep.current_state_files",
-        "sweep.historical_dirs",
         "vocabularies.artifact_extensions",
         "vocabularies.artifact_kinds",
         "vocabularies.authority",
         "vocabularies.experiment_status",
         "vocabularies.status_words",
-        "vocabularies.supersede_verbs",
         "vocabularies.verdicts",
     ]
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "FINDING. conventions.py's own law is that declaring a corpus empty is a "
-    "statement where omitting the key is not - and MAY_BE_EMPTY grants that to "
-    "prose_files, profile_files and eight others. It does NOT grant it to "
-    "sweep.current_state_dirs, sweep.historical_dirs, headers.handoff or "
-    "vocabularies.supersede_verbs, so a repo whose honest answer is `none` for "
-    "any of those cannot say so: the loader refuses `[]` and the repo must "
-    "instead declare a value that matches nothing. Both fixture repos here "
-    "carry a directory they would otherwise not have, for this reason."))
 def test_a_repo_with_no_current_state_directory_can_declare_that(alpha_doc):
     _set(alpha_doc, "sweep.current_state_dirs", [])
     Conventions(alpha_doc)
@@ -262,9 +249,8 @@ def test_the_kickoff_rule_is_deliberately_the_other_one(alpha_conv, beta_conv):
 
 def test_an_arc_rule_naming_no_known_form_refuses(alpha_doc):
     _set(alpha_doc, "discovery.ruling_arc", {"invented": True})
-    conv = Conventions(alpha_doc)
     with pytest.raises(ConventionsError) as exc:
-        conv.arc_of_ruling_doc("E01-ruling.md")
+        Conventions(alpha_doc)
     assert "no known rule" in str(exc.value)
 
 
@@ -436,3 +422,41 @@ def test_conventions_rejects_path_traversal_and_absolute_paths(alpha_doc, field,
     with pytest.raises(ConventionsError) as exc:
         Conventions(alpha_doc)
     assert field in str(exc.value)
+
+
+@pytest.mark.parametrize("field,bad_value", [
+    ("repo.name", 123),
+    ("repo.db_env", ["NOT_A_STR"]),
+    ("markers", "CLAUDE.md"),
+    ("discovery.ruling_arc", "strip"),
+    ("discovery.ruling_arc", {"strip_from": "[unclosed"}),
+    ("discovery.kickoff_arc", {"leading": "yes"}),
+    ("discovery.kickoff_arc", {"strip_from": "[unclosed"}),
+    ("discovery.report_file_fragment", 42),
+    ("discovery.topical_ruling_files", [["only-one"]]),
+    ("headers.handoff", ["[unclosed"]),
+    ("vocabularies.verdicts", "ACCEPTED"),
+    ("vocabularies.authority", {"pattern": "x", "named": "Dir"}),
+    ("vocabularies.authority", {"pattern": "[bad", "named": "Dir", "default": "adv"}),
+    ("vocabularies.artifact_kinds", ["glb"]),
+    ("vocabularies.supersede_verbs", ["[unclosed"]),
+    ("sweep.current_state_extra", ["not-a-dict"]),
+    ("sweep.claim_families", [{"label": "x", "kind": "ruling", "unit": "count"}]),
+    ("sweep.claim_families", [{
+        "label": "x", "kind": "ruling", "unit": "count", "pattern": "[unclosed",
+    }]),
+    ("verify.sequences", [["E01", "ruling", True, 2]]),
+    ("verify.handoff_coverage", {"arc": "E01", "lo": 1, "hi": 2}),
+    ("verify.handoff_coverage", {
+        "arc": "E01", "lo": 1, "hi": 2, "expect_missing": ["bad"],
+    }),
+    ("verify.experiment_coverage", {"prefix": "E", "lo": 1}),
+    ("verify.experiment_coverage", {"prefix": 9, "lo": 1, "hi": 3}),
+    ("verify.seeded", [["only-two", "elements"]]),
+    ("verify.seeded", [["q", "p", ["CLAUDE.md", 123]]]),
+])
+def test_malformed_types_nested_keys_and_regexes_refuse_at_load(
+        alpha_doc, field, bad_value):
+    _set(alpha_doc, field, bad_value)
+    with pytest.raises(ConventionsError):
+        Conventions(alpha_doc)

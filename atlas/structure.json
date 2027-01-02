@@ -183,15 +183,20 @@
             {
               "in": "__getattr__",
               "kind": "raise",
-              "line": 106
+              "line": 107
+            },
+            {
+              "in": "record",
+              "kind": "raise",
+              "line": 159
             },
             {
               "in": "db_default",
               "kind": "raise",
-              "line": 196
+              "line": 204
             }
           ],
-          "hash": "567be4c5a986c1b628941ba36f907afb309a9bd7b993ceda13e4396f806bfbfe",
+          "hash": "57a39c3e2af075da32e2552294375f2e6b12f0ce4b965d28455022dded9d03a5",
           "importsFiles": [
             "record_index/claims.py",
             "record_index/conventions.py",
@@ -205,35 +210,35 @@
             {
               "calls": [
                 {
-                  "line": 335,
+                  "line": 346,
                   "name": "validate_rel_path",
                   "target": {
                     "file": "record_index/conventions.py"
                   }
                 },
                 {
-                  "line": 341,
+                  "line": 352,
                   "name": "contain_path",
                   "target": {
                     "file": "record_index/conventions.py"
                   }
                 },
                 {
-                  "line": 342,
+                  "line": 353,
                   "name": "load",
                   "target": {
                     "file": "record_index/conventions.py"
                   }
                 },
                 {
-                  "line": 355,
+                  "line": 366,
                   "name": "contain_path",
                   "target": {
                     "file": "record_index/conventions.py"
                   }
                 },
                 {
-                  "line": 362,
+                  "line": 373,
                   "name": "load",
                   "target": {
                     "file": "record_index/conventions.py"
@@ -297,7 +302,7 @@
               "line": 230
             }
           ],
-          "hash": "c57c3a1ffa37e0daf7086984eae07ca1281c59ea763d24f12d14998ea3cbc14b",
+          "hash": "900d428ce7e8461ad1d9891229bdf9e6182fa0ebedd1d29691b03fd3869fc48b",
           "importOrder": [
             "record_index/index.py",
             "record_index/parse.py",
@@ -316,7 +321,7 @@
             "classify_document",
             "measurements"
           ],
-          "hash": "7b9c0637b1f38bd307a6e27ff53cff92607a5ed62e3a841b50cafc5a336ad3b2",
+          "hash": "3656b9371cb4711e86b4e4d544fc3054e58e9e2eb01a3487215bfe56e380c8b3",
           "importOrder": [
             "record_index/__init__.py",
             "record_index/text.py",
@@ -401,7 +406,12 @@
             {
               "in": "validate_rel_path",
               "kind": "raise",
-              "line": 187
+              "line": 176
+            },
+            {
+              "in": "validate_rel_path",
+              "kind": "raise",
+              "line": 181
             },
             {
               "in": "validate_rel_path",
@@ -411,57 +421,57 @@
             {
               "in": "validate_rel_path",
               "kind": "raise",
-              "line": 203
+              "line": 200
             },
             {
               "in": "validate_rel_path",
               "kind": "raise",
-              "line": 211
-            },
-            {
-              "in": "validate_rel_path",
-              "kind": "raise",
-              "line": 216
+              "line": 205
             },
             {
               "in": "contain_path",
               "kind": "except",
-              "line": 239
+              "line": 228
             },
             {
               "in": "contain_path",
               "kind": "raise",
-              "line": 240
+              "line": 229
             },
             {
               "in": "contain_path",
               "kind": "raise",
-              "line": 245
+              "line": 234
             },
             {
               "in": "parse_count_where",
               "kind": "raise",
-              "line": 260
+              "line": 249
             },
             {
               "in": "parse_count_where",
               "kind": "raise",
-              "line": 266
+              "line": 255
             },
             {
               "in": "parse_count_where",
               "kind": "raise",
-              "line": 288
+              "line": 277
             },
             {
               "in": "parse_count_where",
               "kind": "raise",
-              "line": 298
+              "line": 287
             },
             {
               "in": "parse_count_where",
               "kind": "raise",
-              "line": 326
+              "line": 315
+            },
+            {
+              "in": "parse_count_where",
+              "kind": "raise",
+              "line": 325
             },
             {
               "in": "parse_count_where",
@@ -471,95 +481,175 @@
             {
               "in": "parse_count_where",
               "kind": "raise",
-              "line": 347
+              "line": 351
             },
             {
-              "in": "parse_count_where",
+              "in": "_require_str",
               "kind": "raise",
-              "line": 362
+              "line": 376
+            },
+            {
+              "in": "_require_int",
+              "kind": "raise",
+              "line": 385
+            },
+            {
+              "in": "_require_list",
+              "kind": "raise",
+              "line": 394
+            },
+            {
+              "in": "_require_dict",
+              "kind": "raise",
+              "line": 403
+            },
+            {
+              "in": "_validate_arc_rule",
+              "kind": "raise",
+              "line": 428
+            },
+            {
+              "in": "_validate_arc_rule",
+              "kind": "raise",
+              "line": 437
+            },
+            {
+              "in": "_validate_arc_rule",
+              "kind": "raise",
+              "line": 442
+            },
+            {
+              "in": "_apply_arc_rule",
+              "kind": "raise",
+              "line": 455
+            },
+            {
+              "in": "_validate_handoff_coverage",
+              "kind": "raise",
+              "line": 470
+            },
+            {
+              "in": "_validate_experiment_coverage",
+              "kind": "raise",
+              "line": 494
             },
             {
               "in": "__init__",
               "kind": "except",
-              "line": 448
+              "line": 574
             },
             {
               "in": "__init__",
               "kind": "raise",
-              "line": 449
+              "line": 575
             },
             {
               "in": "__init__",
               "kind": "except",
-              "line": 450
+              "line": 576
             },
             {
               "in": "__init__",
               "kind": "raise",
-              "line": 452
+              "line": 578
             },
             {
               "in": "_compile",
               "kind": "raise",
-              "line": 660
+              "line": 676
             },
             {
               "in": "_compile",
               "kind": "raise",
-              "line": 673
+              "line": 722
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 739
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 761
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 829
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 845
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 861
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 892
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 900
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 910
+            },
+            {
+              "in": "_compile",
+              "kind": "raise",
+              "line": 924
             },
             {
               "in": "_validate",
               "kind": "raise",
-              "line": 686
+              "line": 938
             },
             {
               "in": "_validate",
               "kind": "raise",
-              "line": 694
+              "line": 946
             },
             {
               "in": "_validate",
               "kind": "raise",
-              "line": 710
+              "line": 962
             },
             {
               "in": "_validate",
               "kind": "raise",
-              "line": 716
+              "line": 968
             },
             {
               "in": "_validate",
               "kind": "raise",
-              "line": 723
-            },
-            {
-              "in": "arc_of_ruling_doc",
-              "kind": "raise",
-              "line": 748
-            },
-            {
-              "in": "arc_of_kickoff_doc",
-              "kind": "raise",
-              "line": 768
+              "line": 975
             },
             {
               "in": "load",
               "kind": "raise",
-              "line": 786
+              "line": 1020
             },
             {
               "in": "load",
               "kind": "except",
-              "line": 794
+              "line": 1028
             },
             {
               "in": "load",
               "kind": "raise",
-              "line": 795
+              "line": 1029
             }
           ],
-          "hash": "3d07666d766c9fcd89545f4dc008bf6c3fc5f09634aac35c18b48f8c12f95ea2",
+          "hash": "adfc118bc5c1ccb3c0b393786575964abf68aa8f3c54c05f51a0979c53e39e64",
           "path": "record_index/conventions.py"
         },
         {
@@ -622,7 +712,7 @@
               "line": 702
             }
           ],
-          "hash": "c46b021490a7dbc1a92dc4a290c8d00201f485b37f6d75cf71ba785441d9472b",
+          "hash": "040aa1907c2cc99f5b7b0eaabdf104c7dfa3f45186c4c498fc3d976a3492b68e",
           "importOrder": [
             "record_index/__init__.py",
             "record_index/text.py",
@@ -660,10 +750,10 @@
             {
               "in": "parse_decisions",
               "kind": "except",
-              "line": 906
+              "line": 950
             }
           ],
-          "hash": "fe147b6bf75c9f214db840631fa5276e24f4d0c41a833f085eb33e154ebbdec9",
+          "hash": "14588320554dc8f9942ab03dd8d764fc2d86f670b199de197d19910c27fb80e5",
           "importOrder": [
             "record_index/__init__.py",
             "record_index/text.py",
@@ -698,7 +788,7 @@
             "strip_md",
             "supersede_patterns"
           ],
-          "hash": "47ee519a2d6b929099b7d6550041ab66498f6a6ccd658a6cdf5f18bb84303116",
+          "hash": "c1ec0aeefef7ba3b814aca81d0f42637a0d918dd29f9b4f11b909792d8a3efdb",
           "importsFiles": [
             "record_index/mechanism.py"
           ],
@@ -746,7 +836,7 @@
           "path": ".gitignore"
         },
         {
-          "hash": "b328a4a92175ab3119d3a2291a16d5b1f43d27a6ff4392fdf16f2130dee56d20",
+          "hash": "e5ab2d64fc41d8334c80bcae4094f138818604c76bc8adeef2fe3f19259aadd5",
           "path": "CHANGELOG.md"
         },
         {
@@ -778,7 +868,7 @@
           "path": "README.ja.md"
         },
         {
-          "hash": "18036e626cecbfee3a35a43bceb2231cea619737f6294227a28281aceab73d47",
+          "hash": "7cefa0cf2067959edd06c8eb4da9305dc65e657d45c939703211450daa42dec6",
           "path": "README.md"
         },
         {
@@ -790,7 +880,7 @@
           "path": "README.zh.md"
         },
         {
-          "hash": "b1db6175a10e79c5559619f3c1d7534f9207ab779e72479b15ce05f291e29190",
+          "hash": "152d59c38740057e66342cdf8e9e8298b23f0e50479a848f2578553e525ffc05",
           "path": "SECURITY.md"
         },
         {
@@ -798,11 +888,11 @@
           "path": "codecov.yml"
         },
         {
-          "hash": "472f07dee80a59853dd02bd564de61d350f9cff79cd9650ca3f807e5f6a55235",
+          "hash": "26df63b4b4a6c913a47a744c7dac8fb4144b11e528e3db4b1fe299138445f9c0",
           "path": "pyproject.toml"
         },
         {
-          "hash": "30893448ecfcc38794ec9b61fd3f1c00d7ff888da7a728fafffe2e4c518b9fab",
+          "hash": "0fee5249d5f5354da4d52ff7824fe31f3942af8bda87bbbbdf523198b207ce2e",
           "path": "uv.lock"
         }
       ],
@@ -881,7 +971,7 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "1f6f382d7009580ff6222480da6c60fdb8039a349aa799603e008343a1d3877f",
+          "hash": "85fd5af735e94093180eb920160465a9a1b0e801d521e8785537424f7a30931e",
           "importNames": [
             {
               "form": "import",
@@ -973,7 +1063,7 @@
           "path": "site/src/components/MarkdownContent.astro"
         },
         {
-          "hash": "162d4923bfef0a7becac195418ada3878b4865cd056379cae5b3e90323ff6d85",
+          "hash": "574846a76abd640d261c880c3b2375b70ba90cb37a370c15c4747f2ded6709cb",
           "importNames": [
             {
               "form": "import",
@@ -1038,11 +1128,11 @@
           "path": "site/src/content/docs/handbook/conventions.md"
         },
         {
-          "hash": "469236028591e4b3386082b2d8cb86c1a4dc167545e6dd89d27010116c59fff2",
+          "hash": "0c7f0d65627d812b306ffc8fda055f562701b9f97417f06116e23c34c2c09e07",
           "path": "site/src/content/docs/handbook/getting-started.md"
         },
         {
-          "hash": "546a642a97f1b95588d78175b822158e47555c97b8cc695109f5a86e4e1039b1",
+          "hash": "2389d2838c676aadb7d0cef7ffa12528fca5e065e0bc59b8548460f8751e6b5e",
           "path": "site/src/content/docs/handbook/index.md"
         },
         {
@@ -1054,7 +1144,7 @@
           "path": "site/src/content/docs/handbook/verify-and-certificate.md"
         },
         {
-          "hash": "d344f91a7ea81f79eabf431a9b485a5dd565a1154a40195d68e5fb78e353ef08",
+          "hash": "c5a73944a684f3890ed63548a623e4355c46e26ebb014b572f109f01c6af1663",
           "importNames": [
             {
               "form": "import",
@@ -1146,7 +1236,7 @@
           "path": "site/src/pages/index.astro"
         },
         {
-          "hash": "69538419ad60fb2c7e7ed821f39acc922ac2227039e0b7a7309547bf45b8f24b",
+          "hash": "116f4c32e14ccca45b2449479cd8599a83fd4ab751bfc8ddafe34a69a0201330",
           "importNames": [
             {
               "form": "import",
@@ -1175,7 +1265,7 @@
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "60472514b9bee630d68b60e5f2b75d31a3cb182d8219c9a716bb9fc122599625",
+          "hash": "1ea46bc670ca9be8b2b5846f0a6764576abedb098608df28e01ab6be73537f4d",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -1314,6 +1404,7 @@
             "test_an_empty_path_is_not_a_record_root",
             "test_bind_accepts_an_explicit_root",
             "test_bind_carries_a_mechanism_through",
+            "test_bind_does_not_resolve_single_marker_impostor_directory",
             "test_bind_reads_the_declaration_from_the_declared_location",
             "test_bind_resolves_a_checkout_from_an_adapters_own_file",
             "test_bind_with_no_corpus_returns_a_binding_rather_than_raising",
@@ -1338,7 +1429,7 @@
             "test_the_unbound_surface_is_the_command_half_only",
             "test_there_is_no_walk_up_from_the_working_directory"
           ],
-          "hash": "ea412917544121737d414792f2287115d4417844c5d0af0744bb612cb128757b",
+          "hash": "e54f0587d2093ceed322d31328f1213d78aab65830af960accfc589f2c0b906c",
           "importsFiles": [
             "record_index/__init__.py",
             "record_index/conventions.py",
@@ -1412,12 +1503,12 @@
             "test_a_modifier_makes_an_assertion_ambiguous_rather_than_resolved",
             "test_a_range_that_does_not_start_at_one_is_not_a_count_claim",
             "test_a_repo_whose_arcs_are_not_e_numbered_can_still_attribute_a_claim",
+            "test_beta_attributes_its_declared_a_numbered_arcs_cleanly",
             "test_betas_own_phrasing_family_finds_betas_own_sites",
             "test_claim_shaped_is_case_insensitive",
             "test_claims_raises_on_missing_db_without_creating_file",
             "test_claims_reads_each_markdown_file_once_under_snapshot_reads",
             "test_removing_the_exclusion_makes_the_same_line_appear",
-            "test_the_arc_pattern_is_the_e_form_and_beta_pays_for_it",
             "test_the_arc_pattern_needs_exactly_two_digits",
             "test_the_changelog_splits_at_its_first_release",
             "test_the_families_are_the_repos_own_and_absent_ones_are_named",
@@ -1426,7 +1517,7 @@
             "test_the_sweep_reads_the_index_rather_than_re_deriving_the_record",
             "test_the_two_repos_classify_the_same_path_differently"
           ],
-          "hash": "26a2a4d4bc2f50d8ca5a13f0b31c8a76bc5dda0bdbdb083fde6bfcae68b879a7",
+          "hash": "a3f8332f055d5b9423af0e10a4a2c1cc97805796cc3b61593e22186b7e848019",
           "importsFiles": [
             "record_index/__init__.py",
             "record_index/claims.py",
@@ -1486,7 +1577,7 @@
             "test_the_second_repos_adapter_works_the_same_way",
             "test_verify_returns_the_verify_verbs_own_code"
           ],
-          "hash": "cb13d5cb52974c730a0e4bdcfb7b6861532703a13b4a2e29781ecacf79b2e3ea",
+          "hash": "20a51521a714990d2a98d449073c1517ec99414cdef7df0a3f6f2fa8d87ad412",
           "importsFiles": [
             "record_index/__init__.py",
             "record_index/cli.py",
@@ -1522,6 +1613,7 @@
             "test_conventions_rejects_path_traversal_and_absolute_paths",
             "test_count_checks_rejects_disallowed_tables_and_sql_injection",
             "test_every_required_field_refuses_when_it_is_not_declared",
+            "test_malformed_types_nested_keys_and_regexes_refuse_at_load",
             "test_parse_count_where_accepts_valid_predicates",
             "test_the_experiment_key_is_the_prefix_and_is_none_when_absent",
             "test_the_kickoff_rule_is_deliberately_the_other_one",
@@ -1533,7 +1625,7 @@
             "test_the_underscore_prefixed_notes_are_ignored_by_the_loader",
             "test_unreadable_json_refuses_as_a_conventions_error_not_a_valueerror"
           ],
-          "hash": "20cda01698d5234517e66c640d187480c7bde5491d98d45b39467aa1503c95c4",
+          "hash": "21b81fb1ab341289c7f1bc95aeb84f3aeb83ecd5e3f71452a7323b2fb9c00918",
           "importOrder": [
             "tests/conftest.py",
             "record_index/conventions.py"
@@ -1697,14 +1789,25 @@
             "test_an_override_replaces_one_value_and_leaves_the_rest",
             "test_an_unknown_override_refuses_and_says_where_the_value_belongs",
             "test_every_tuning_value_is_overridable",
+            "test_one_line_limit_override_truncates_parsed_holdings_and_laws",
             "test_several_unknown_overrides_are_all_named_not_just_the_first",
+            "test_stale_names_override_caps_health_moved_list",
             "test_the_calibration_note_carries_the_corpus_and_the_numbers_it_quotes",
             "test_the_default_is_a_mechanism_with_the_class_values",
             "test_the_title_weight_outranks_the_body_weight"
           ],
-          "hash": "38dd5031976a2dbbaeaf4e9a2218da23c01d27abfdade4915618c56cc973d088",
+          "hash": "4ff4e5f8242e659015c04a2b4f4066fc1198e399290f5dfb3174cf1b21e0ba11",
+          "importOrder": [
+            "record_index/mechanism.py",
+            "record_index/parse.py",
+            "record_index/__init__.py",
+            "record_index/certificate.py"
+          ],
           "importsFiles": [
-            "record_index/mechanism.py"
+            "record_index/__init__.py",
+            "record_index/certificate.py",
+            "record_index/mechanism.py",
+            "record_index/parse.py"
           ],
           "path": "tests/test_mechanism.py",
           "pytestStyle": true,
@@ -1790,12 +1893,15 @@
             "test_beta_discovers_its_own_documents_and_zero_kickoffs",
             "test_beta_merges_two_declared_header_forms_in_one_document",
             "test_capitals_carry_the_verdict_and_lower_case_does_not",
+            "test_cross_kind_amendment_supersession_links_amendment_row",
+            "test_cross_kind_supersession_between_same_numbered_addendum_and_ruling",
             "test_each_call_to_record_hands_back_a_fresh_one",
             "test_handoffs_carry_their_commits_dates_and_superseded_flag",
             "test_one_record_used_twice_accumulates_and_that_is_why_it_is_per_build",
             "test_parse_decisions_reads_profile_once_and_preserves_line_numbers",
             "test_parse_experiments_records_exact_line_and_locator_for_bare_and_linked_rows",
             "test_prose_sections_come_out_in_file_then_line_order",
+            "test_ruling_and_addendum_number_collision_does_not_corrupt_supersessions",
             "test_the_attribution_pattern_is_the_repos_own_and_the_gap_is_counted",
             "test_the_closure_marker_is_a_different_kind_from_a_sub_ruling",
             "test_the_inverse_guard_is_silent_on_a_clean_tree",
@@ -1807,7 +1913,7 @@
             "test_the_two_e02_documents_do_not_collide",
             "test_the_verdict_counter_names_the_shouted_verbs_nobody_declared"
           ],
-          "hash": "eb9b138f36292408ecf3ba4ff38f0f5dbf793f2034f960705c8f50b9db16157e",
+          "hash": "391e2146b6b4ef70613210458e58dcd98f8676fd3fb165ab961e80a395f109c1",
           "importOrder": [
             "record_index/__init__.py",
             "record_index/index.py",
@@ -1929,7 +2035,7 @@
             "test_the_determinism_leg_names_which_form_of_identity_held",
             "test_the_determinism_temp_files_are_removed",
             "test_the_diagnostics_are_printed_before_the_verdict_block",
-            "test_the_doubling_is_exactly_two_and_the_gates_are_untouched_by_it",
+            "test_the_doubling_is_eliminated_and_the_gates_stay_green",
             "test_the_last_non_empty_line_is_the_verdict",
             "test_the_mechanism_calibration_rides_the_transcript",
             "test_the_top_n_is_a_parameter_of_the_leg",
@@ -1942,7 +2048,7 @@
             "test_verify_closes_its_handle_so_a_build_can_follow_it",
             "test_verify_refuses_missing_db_without_creating_files"
           ],
-          "hash": "1a3e38761299b34f0283e3732931ab564039f06abc9e659668d696bf83673912",
+          "hash": "3c01a40a5813100477c2517857167e670eae11f4ff9a28d971125cf3a2c0a223",
           "importOrder": [
             "record_index/__init__.py",
             "record_index/index.py",
@@ -2815,7 +2921,7 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "d1ab6426b6e68124a08d527af100647126db8187",
+    "commit": "435213e3231c47e8aec752a7397bb232ac4e617d",
     "tracked": 92
   },
   "landings": [

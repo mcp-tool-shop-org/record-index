@@ -155,9 +155,25 @@ def test_a_resolved_root_with_no_declaration_refuses_at_bind_time(tmp_path,
     root = tmp_path / "half"
     (root / "tools").mkdir(parents=True)
     (root / "CLAUDE.md").write_text("a law book and nothing else", encoding="utf-8")
+    (root / "docs" / "experiments").mkdir(parents=True)
     with pytest.raises(ConventionsError) as exc:
         record_index.bind(str(root / "tools" / "adapter.py"))
     assert "conventions.json" in str(exc.value)
+
+
+def test_bind_does_not_resolve_single_marker_impostor_directory(tmp_path,
+                                                                monkeypatch):
+    """Aligned with the documented two-marker RECORD_MARKERS contract: a
+    directory carrying only CLAUDE.md (without docs/experiments) is NOT a
+    record root, so bind() returns an unbound Binding instead of binding an
+    unrelated checkout."""
+    monkeypatch.chdir(str(tmp_path))
+    impostor = tmp_path / "other-repo"
+    (impostor / "tools").mkdir(parents=True)
+    (impostor / "CLAUDE.md").write_text("ordinary repo", encoding="utf-8")
+    b = record_index.bind(str(impostor / "tools" / "adapter.py"), name="tool")
+    assert b.root is None
+    assert b.exports()["RECORD_MARKERS"] == ("CLAUDE.md", "docs/experiments")
 
 
 def test_bind_accepts_an_explicit_root(alpha):

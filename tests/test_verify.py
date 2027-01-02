@@ -335,17 +335,6 @@ def _transcript_counts(out):
     return got
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "FINDING. `Record.record()` hands back a FRESH Record per call precisely so "
-    "that vocabulary counters and corpus findings do not accumulate across "
-    "builds - the docstring names `verify` builds three times in one process as "
-    "the reason. But `verify()` itself passes ONE Record to both of leg 1's "
-    "builds, so every number in the transcript's two diagnostic sections is "
-    "exactly DOUBLE the corpus's real count. Measured on alpha: one build "
-    "reports verdicts 4/3, artifact kinds 5/1, law paid_for_by 2/1, experiment "
-    "status 2/1, phenomenon markers 1/2, ruling headers 6/0, total unrecognised "
-    "8, and 1 declaration finding; verify's transcript reports 8/6, 10/2, 4/2, "
-    "4/2, 2/4, 12/0, total 16, and the same finding listed twice."))
 def test_the_transcript_reports_the_corpus_counts_not_twice_the_corpus_counts(
         alpha, alpha_db, tmp_path, capsys):
     want, want_findings = _one_build_counts(alpha, tmp_path)
@@ -355,19 +344,18 @@ def test_the_transcript_reports_the_corpus_counts_not_twice_the_corpus_counts(
     assert "%d finding(s)" % want_findings in out
 
 
-def test_the_doubling_is_exactly_two_and_the_gates_are_untouched_by_it(
+def test_the_doubling_is_eliminated_and_the_gates_stay_green(
         alpha, alpha_db, tmp_path, capsys):
-    """THE SAME MEASUREMENT, pinned as behaviour rather than as a wish, so the
-    finding above has a number attached and so a change to it is visible. The
-    accumulation is in the two REPORT-ONLY sections; every gating leg reads the
-    database and is unaffected, and the run still exits 0."""
+    """Leg 1 runs its second determinism build on a fresh Record so the two
+    REPORT-ONLY diagnostic sections match a single build's counts while all
+    four gating legs still pass."""
     want, want_findings = _one_build_counts(alpha, tmp_path)
     rc = alpha.verify(alpha_db)
     out = capsys.readouterr().out
     got = _transcript_counts(out)
     assert rc == I.EXIT_OK
-    assert got == {k: (r * 2, u * 2) for k, (r, u) in want.items()}
-    assert "%d finding(s)" % (want_findings * 2) in out
+    assert got == want
+    assert "%d finding(s)" % want_findings in out
 
 
 # ---------------------------------------------------------------------------

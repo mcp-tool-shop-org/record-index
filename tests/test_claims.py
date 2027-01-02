@@ -234,19 +234,6 @@ def test_betas_own_phrasing_family_finds_betas_own_sites(beta, beta_db, capsys):
     assert "decisions cardinal    2 site(s)" in out
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "FINDING. `claims.ARC_RE` is the module constant `\\bE(\\d\\d)\\b` — the "
-    "arc form of the repo this package was extracted from, hard-coded. Every "
-    "other arc-shaped value in the package is declared: `discovery.ruling_arc`, "
-    "`discovery.experiment_prefix`, `sweep.claim_families`, "
-    "`laws.paid_for_by`. This one is not, so a repo whose arcs are not "
-    "`E<dd>` cannot attribute any count claim to any arc. Measured on beta, "
-    "whose arcs are A01 and A02: its two declared-family sites both land in "
-    "the unparseable list with `no arc attributable on this line`, its STALE "
-    "count is 0, and the claim that live/status.md is wrong by five is never "
-    "made. `measurements()` carries the same assumption in "
-    "`CAST(substr(id,2) AS INTEGER)`, which reads an experiment id as one "
-    "prefix character plus digits."))
 def test_a_repo_whose_arcs_are_not_e_numbered_can_still_attribute_a_claim(
         beta, beta_db, capsys):
     beta.claims(beta_db)
@@ -255,17 +242,17 @@ def test_a_repo_whose_arcs_are_not_e_numbered_can_still_attribute_a_claim(
     assert "live/status.md:8  claims count 7, record has count 2" in out
 
 
-def test_the_arc_pattern_is_the_e_form_and_beta_pays_for_it(beta, beta_db,
-                                                            capsys):
-    """THE SAME MEASUREMENT, pinned as behaviour so the finding above carries a
-    number. Both of beta's declared-family sites are reported as unparseable
-    for want of an arc, and the sweep still exits 0."""
+def test_beta_attributes_its_declared_a_numbered_arcs_cleanly(beta, beta_db,
+                                                              capsys):
+    """With arc attribution derived from `discovery.experiment_prefix`, beta's
+    two declared-family sites resolve to A01: OVERVIEW.md is ok, live/status.md
+    is STALE, neither is unparseable, and the sweep still exits 0."""
     assert beta.claims(beta_db) == 0
     out = capsys.readouterr().out
-    assert "UNPARSEABLE (count-claim-shaped, no family): 2" in out
-    assert 'OVERVIEW.md:8  "2 decisions"  - no arc attributable' in out
-    assert 'live/status.md:8  "7 decisions"  - no arc attributable' in out
-    assert "STALE (current-state documents disagreeing with the record): 0" in out
+    assert "UNPARSEABLE (count-claim-shaped, no family): 0" in out
+    assert "STALE (current-state documents disagreeing with the record): 1" in out
+    assert ("ok", "OVERVIEW.md:8") in _rows(out)
+    assert ("STALE", "live/status.md:8") in _rows(out)
 
 
 def test_a_range_that_does_not_start_at_one_is_not_a_count_claim():

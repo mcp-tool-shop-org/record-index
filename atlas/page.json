@@ -39,62 +39,33 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 3,
+      "added": 0,
       "assigned": 0,
-      "changed": 37,
+      "changed": 26,
       "moved": 0,
-      "parts": 5,
+      "parts": 4,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "landing",
-        "sentence": "README.md is now also read by tests/test_packaging.py.",
-        "subjects": [
-          "README.md",
-          "tests/test_packaging.py"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "SECURITY.md is now read by tests/test_packaging.py.",
-        "subjects": [
-          "SECURITY.md",
-          "tests/test_packaging.py"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "site/src/content/docs/handbook/getting-started.md is now read by tests/test_packaging.py.",
-        "subjects": [
-          "site/src/content/docs/handbook/getting-started.md",
-          "tests/test_packaging.py"
-        ]
-      },
-      {
-        "kind": "landing",
-        "sentence": "And 3 more new writers and readers of places.",
-        "subjects": []
-      },
-      {
         "kind": "counts",
-        "sentence": "3 files added and 37 changed content, across 5 parts.",
+        "sentence": "Nothing structural changed since 2026-12-29; 26 files changed content.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "0e4e01e54c6f16fcb45f55306d993f90f850bb38",
-      "generatedAt": "2026-12-29T18:00:41.678Z"
+      "commit": "d1ab6426b6e68124a08d527af100647126db8187",
+      "generatedAt": "2026-12-29T22:49:55.403Z"
     },
-    "unchanged": false
+    "unchanged": true
   },
   "changesTogether": [],
   "changesTogetherNote": [
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "d1ab6426b6e68124a08d527af100647126db8187",
+  "commit": "435213e3231c47e8aec752a7397bb232ac4e617d",
   "defaultBranch": "main",
   "derived": "7 parts, mostly Python (28 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.",
   "doors": [
@@ -293,7 +264,7 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2026-12-29T22:49:55.403Z",
+  "generatedAt": "2027-01-02T02:32:11.456Z",
   "limits": [
     "1 import could not be resolved: `tests/test_packaging.py` imports a path built at run time.",
     "3 writes and 2 reads use paths built at run time and are not named here.",

@@ -246,6 +246,6 @@ def health(binding: Binding, db_path: str) -> HealthResult:
         # state of a fresh clone and a refusal here would fire on correct work.
         return {"state": "STALE", "serving": True,
                 "why": "the corpus moved since this index was built",
-                "moved": sorted(moved + changed)[:12],
+                "moved": sorted(moved + changed)[:binding.mech.STALE_NAMES],
                 "moved_total": len(moved) + len(changed)}
     return {"state": "SERVING", "serving": True, "why": None}

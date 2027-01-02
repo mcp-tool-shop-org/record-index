@@ -42,6 +42,7 @@ __all__ = [
 __version__: str = "0.1.3"
 
 CONVENTIONS_REL: str = "docs/index/conventions.json"
+DEFAULT_RECORD_MARKERS: tuple[str, ...] = ("CLAUDE.md", "docs/experiments")
 
 EXIT_OK: int = _index.EXIT_OK
 EXIT_USER: int = _index.EXIT_USER
@@ -120,7 +121,7 @@ class Binding:
     ) -> None:
         self._root: str | None = root
         self._root_provider: Callable[[], str | None] | None = None
-        self.conv: Any = conventions
+        self.conv: Conventions | _UnboundConventions = conventions
         self.mech: Mechanism = mechanism or DEFAULT
 
     @property
@@ -153,7 +154,14 @@ class Binding:
         would accumulate counts across builds - which is the module-level
         accumulator defect this extraction inherited and did not carry forward.
         """
-        return Record(self.root, self.conv, self.mech)  # type: ignore[arg-type]
+        root = self.root
+        if root is None or isinstance(self.conv, _UnboundConventions):
+            raise RootNotFound(
+                "no record corpus is bound. Run this from inside a checkout "
+                "of the record it serves, or pass --db (or set $%s) to work "
+                "against an index directly." % self.conv.db_env
+            )
+        return Record(root, self.conv, self.mech)
 
     def build(
         self,
@@ -193,8 +201,11 @@ class Binding:
     def db_default(self) -> str:
         root = self.root
         if root is None:
-            raise TypeError(
-                "expected str, bytes or os.PathLike object, not NoneType"
+            raise RootNotFound(
+                "no record corpus is bound, so there is no default index path. "
+                "Run this from inside a checkout of the record it serves, or "
+                "pass --db (or set $%s) to work against an index directly."
+                % self.conv.db_env
             )
         return contain_path(
             root,
@@ -217,11 +228,11 @@ class Binding:
         `--db`-explicit `q` need exactly the first half.
         """
         conv = self.conv
-        if self.root is None:
+        if self.root is None or isinstance(conv, _UnboundConventions):
             return {
                 "REPO": None, "CONV": conv, "MECH": self.mech, "BINDING": self,
                 "DB_REL": conv.db_rel, "DB_ENV": conv.db_env,
-                "RECORD_MARKERS": ("CLAUDE.md", "docs/experiments"),
+                "RECORD_MARKERS": DEFAULT_RECORD_MARKERS,
                 "EXIT_OK": EXIT_OK, "EXIT_USER": EXIT_USER,
                 "EXIT_RUNTIME": EXIT_RUNTIME, "EXIT_PARTIAL": EXIT_PARTIAL,
                 "EXIT_REFUSED": EXIT_REFUSED,
@@ -336,7 +347,7 @@ def bind(
     here = os.path.dirname(os.path.abspath(adapter_file))
     parent_dir = os.path.dirname(here)
     probe = os.path.join(parent_dir, conventions_rel.replace("/", os.sep))
-    markers: Sequence[str] = ("CLAUDE.md",)
+    markers: Sequence[str] = DEFAULT_RECORD_MARKERS
     if os.path.exists(probe):
         contain_path(parent_dir, conventions_rel, field="conventions_rel", allow_dot=False)
         markers = load(probe).markers

@@ -167,26 +167,46 @@ try {
         const el = document.querySelector('#starlight__search .pagefind-ui__search-input');
         const dlg = document.querySelector('site-search dialog');
         const cs = getComputedStyle(el);
+        const pcs = getComputedStyle(el, '::placeholder');
         const dcs = getComputedStyle(dlg);
         return {
           borderColor: cs.borderTopColor,
           bgColor: cs.backgroundColor,
           dlgBgColor: dcs.backgroundColor,
+          placeholderColor: pcs.color,
+          placeholderOpacity: pcs.opacity,
         };
       });
       assert.equal(inputInfo.borderColor, 'rgb(113, 113, 122)', 'unfocused search input border color');
       const inBorder = parseRgb(inputInfo.borderColor);
       const inBg = parseRgb(inputInfo.bgColor);
       const dlgBg = parseRgb(inputInfo.dlgBgColor);
+      const phRgb = parseRgb(inputInfo.placeholderColor);
       const vsInBg = contrastRatio(inBorder, inBg);
       const vsDlgBg = contrastRatio(inBorder, dlgBg);
+      const phRatio = contrastRatio(phRgb, inBg);
       assert.ok(vsInBg >= 3.0, `search input border vs input bg ${vsInBg.toFixed(2)} < 3.0`);
       assert.ok(vsDlgBg >= 3.0, `search input border vs dialog bg ${vsDlgBg.toFixed(2)} < 3.0`);
+      assert.equal(Number(inputInfo.placeholderOpacity), 1, 'light placeholder opacity != 1');
+      assert.ok(phRatio >= 4.5, `light placeholder contrast ${phRatio.toFixed(2)} < 4.5`);
+
+      // Verify .pagefind-ui__message has role="status" and aria-live="polite" on results and zero-results
+      await input.fill('conventions');
+      const msg = desktop.locator('#starlight__search .pagefind-ui__message');
+      await msg.waitFor({ state: 'visible', timeout: 5000 });
+      assert.equal(await msg.getAttribute('role'), 'status', 'pagefind message missing role=status');
+      assert.equal(await msg.getAttribute('aria-live'), 'polite', 'pagefind message missing aria-live=polite');
+      await input.fill('zzzxxyyyqqq999');
+      await msg.waitFor({ state: 'visible', timeout: 5000 });
+      assert.equal(await msg.getAttribute('role'), 'status', 'zero-result message missing role=status');
+      assert.equal(await msg.getAttribute('aria-live'), 'polite', 'zero-result message missing aria-live=polite');
+
       console.log(
         path,
-        '1280px search ok',
+        '1280px light search ok',
         `btn=${vsBtn.toFixed(2)}:1/${vsHdr.toFixed(2)}:1`,
         `input=${vsInBg.toFixed(2)}:1/${vsDlgBg.toFixed(2)}:1`,
+        `placeholder=${phRatio.toFixed(2)}:1`,
       );
       await desktop.keyboard.press('Escape');
     } else {
@@ -194,6 +214,65 @@ try {
     }
   }
   await desktop.close();
+
+  // --- Desktop 1280x800 dark-mode pass (SC 1.4.11 Borders + SC 1.4.3 Placeholder) ---
+  const darkDesktop = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark' });
+  assert.equal((await darkDesktop.goto(base + 'handbook/')).status(), 200);
+  const darkBtn = await darkDesktop.evaluate(() => {
+    const btn = document.querySelector('site-search button[data-open-modal]');
+    const header = document.querySelector('header');
+    const cs = getComputedStyle(btn);
+    return {
+      borderColor: cs.borderTopColor,
+      bgColor: cs.backgroundColor,
+      headerBg: header ? getComputedStyle(header).backgroundColor : 'rgb(9, 9, 11)',
+    };
+  });
+  const dBtnBorder = parseRgb(darkBtn.borderColor);
+  const dBtnVsBg = contrastRatio(dBtnBorder, parseRgb(darkBtn.bgColor));
+  const dBtnVsHdr = contrastRatio(dBtnBorder, parseRgb(darkBtn.headerBg));
+  assert.ok(dBtnVsBg >= 3.0, `dark search button border vs bg ${dBtnVsBg.toFixed(2)} < 3.0`);
+  assert.ok(dBtnVsHdr >= 3.0, `dark search button border vs header ${dBtnVsHdr.toFixed(2)} < 3.0`);
+
+  await darkDesktop.locator('site-search button[data-open-modal]').click();
+  const darkInput = darkDesktop.locator('#starlight__search .pagefind-ui__search-input');
+  await darkInput.waitFor({ state: 'visible', timeout: 5000 });
+  await darkDesktop.evaluate(() => {
+    const el = document.querySelector('#starlight__search .pagefind-ui__search-input');
+    if (el instanceof HTMLElement) el.blur();
+  });
+  const darkInputInfo = await darkDesktop.evaluate(() => {
+    const el = document.querySelector('#starlight__search .pagefind-ui__search-input');
+    const dlg = document.querySelector('site-search dialog');
+    const cs = getComputedStyle(el);
+    const pcs = getComputedStyle(el, '::placeholder');
+    const dcs = getComputedStyle(dlg);
+    return {
+      borderColor: cs.borderTopColor,
+      bgColor: cs.backgroundColor,
+      dlgBgColor: dcs.backgroundColor,
+      placeholderColor: pcs.color,
+      placeholderOpacity: pcs.opacity,
+    };
+  });
+  const dInBorder = parseRgb(darkInputInfo.borderColor);
+  const dInBg = parseRgb(darkInputInfo.bgColor);
+  const dDlgBg = parseRgb(darkInputInfo.dlgBgColor);
+  const dPhRgb = parseRgb(darkInputInfo.placeholderColor);
+  const dInVsBg = contrastRatio(dInBorder, dInBg);
+  const dInVsDlg = contrastRatio(dInBorder, dDlgBg);
+  const dPhRatio = contrastRatio(dPhRgb, dInBg);
+  assert.ok(dInVsBg >= 3.0, `dark search input border vs bg ${dInVsBg.toFixed(2)} < 3.0`);
+  assert.ok(dInVsDlg >= 3.0, `dark search input border vs dialog ${dInVsDlg.toFixed(2)} < 3.0`);
+  assert.equal(Number(darkInputInfo.placeholderOpacity), 1, 'dark placeholder opacity != 1');
+  assert.ok(dPhRatio >= 4.5, `dark placeholder contrast ${dPhRatio.toFixed(2)} < 4.5`);
+  console.log(
+    'handbook/ 1280px dark search ok',
+    `btn=${dBtnVsBg.toFixed(2)}:1/${dBtnVsHdr.toFixed(2)}:1`,
+    `input=${dInVsBg.toFixed(2)}:1/${dInVsDlg.toFixed(2)}:1`,
+    `placeholder=${dPhRatio.toFixed(2)}:1`,
+  );
+  await darkDesktop.close();
 } finally {
   await browser?.close();
   await server.stop();

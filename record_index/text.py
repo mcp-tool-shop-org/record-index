@@ -199,6 +199,9 @@ def supersede_patterns(
     verb, which is what keeps a correction from being attributed to whichever
     number appeared earlier in the sentence.
     """
+    if not verbs:
+        never = re.compile(r"(?!)")
+        return never, never
     verb_alt = "|".join(verbs)
     obj_alt = "|".join(objects)
     explicit = re.compile(
