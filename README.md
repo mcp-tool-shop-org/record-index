@@ -45,13 +45,7 @@ vocabulary, header forms — so a wrong implementation has somewhere to become v
 **Dependencies: none.** Stdlib only (`sqlite3` + `re` + `json`), and that is a declared
 property, not an accident.
 
-**Five defects are known, reproduced, and pinned in-tree as `xfail(strict=True)` tests**
-rather than hidden: `verify()` doubles its diagnostic counts (gating legs unaffected); the
-claim-arc pattern assumes `E`-numbered arcs; the sub-ruling locator is not derived from the
-declared header form; four declaration fields cannot be declared honestly empty; and a
-rootless `Binding` reaching `db_default()` exits `2` RUNTIME_ERROR where the exit-code
-contract promises `4` REFUSED with the run-from-a-checkout message. None breaks the two
-current consumers (facet's adapter carries its own `db_default`).
+**All five originally pinned `xfail(strict=True)` contract defects are now resolved** on `main`: `verify()` reports single-build diagnostic counts, `claims` derives its arc pattern from declared conventions, sub-ruling/sub-closure locators follow declared header markers, `sweep.current_state_dirs` / `sweep.historical_dirs` / `headers.handoff` / `vocabularies.supersede_verbs` may be declared honestly empty (`25` of `52` fields), and a rootless `Binding` on a db verb exits `4` (`REFUSED`).
 
 ## Where this comes from
 

@@ -18,6 +18,7 @@ Run the full check suite from the repository root:
 
 ```bash
 uv run --no-sync ruff check .
+uv run --no-sync mypy record_index
 uv run --no-sync python -m pytest tests -q -W error
 npx --yes @dogfood-lab/atlas@1.28.0 check
 ```
@@ -35,6 +36,7 @@ If you modify `site/`:
 cd site
 npm ci
 npm run build
+npm run test:a11y
 ```
 
 ## Architecture & Packaging Invariants

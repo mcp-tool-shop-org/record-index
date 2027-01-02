@@ -182,19 +182,41 @@ Declaring a corpus **empty** is a statement. Leaving the key **out** is not. Onl
 those is a declaration, so the two are treated differently:
 
 - A field **absent** from the document is always an error naming the field.
-- A field **present but empty** is an error *unless* it is one of the **21** fields on the
+- A field **present but empty** is an error *unless* it is one of the **25** fields on the
   `MAY_BE_EMPTY` list.
 
-The 21 that may be declared empty: `corpora.prose_files`, `corpora.profile_files`,
+The 25 that may be declared empty: `corpora.prose_files`, `corpora.profile_files`,
 `corpora.sweep_extra_files`, `corpora.sweep_extra_dirs`, `corpora.experiments_table`,
 `discovery.topical_ruling_files`, `discovery.spec_file_fragments`, `laws.paid_for_by`,
-`sweep.current_state_extra`, `sweep.historical_extra`, `sweep.self_reference_exclude`,
-`sweep.bannered`, `sweep.split_at_release`, `verify.count_checks`, `verify.sequences`,
+`sweep.current_state_dirs`, `sweep.historical_dirs`, `sweep.current_state_extra`,
+`sweep.historical_extra`, `sweep.self_reference_exclude`, `sweep.bannered`,
+`sweep.split_at_release`, `verify.count_checks`, `verify.sequences`,
 `verify.handoff_coverage`, `verify.experiment_coverage`, `verify.seeded`,
-`vocabularies.phenomenon_markers`, `headers.addenda`, `headers.amendment`.
+`vocabularies.phenomenon_markers`, `vocabularies.supersede_verbs`, `headers.addenda`,
+`headers.amendment`, `headers.handoff`.
 
-The other **31 may not be empty** — and four of them arguably should be. See [known
-defects](/record-index/handbook/known-defects/).
+The other **27 may not be empty** (pinned in `tests/test_conventions.py`).
+
+## Load-time validation constraints
+
+`conventions.json` is strictly validated on `load()` and raises `ConventionsError` (CLI exit
+`4` `REFUSED`) with the offending field name and a targeted hint whenever:
+
+- **Relative paths & containment:** every declared path (`repo.db_rel`, `markers`,
+  `corpora.*`, `discovery.topical_ruling_files`, `verify.count_checks`, `verify.seeded`)
+  must be a relative path with no NUL bytes, no absolute or Windows drive prefix, and no
+  `..` traversal segments; symlink targets resolving outside the record root are refused at
+  runtime.
+- **Types, nested keys & regexes:** every field's JSON type, nested mapping keys
+  (`vocabularies.authority`, `sweep.claim_families`, `discovery.*_arc`,
+  `verify.handoff_coverage`, `verify.experiment_coverage`), and regex pattern syntax are
+  validated at load time rather than crashing downstream verbs.
+- **Parameterized `verify.count_checks` SQL:** table and column names are checked against
+  the seven-table schema allowlist, and `WHERE` clauses accept only `col='val'`, `col=123`,
+  and `col IS [NOT] NULL` predicates joined by `AND`.
+- **Profile JSON integrity:** declared `corpora.profile_files` must contain valid JSON
+  objects; corrupt or non-object profile files refuse via `ConventionsError` instead of
+  silently emptying the `decisions` table.
 
 ## The declaration audits itself
 

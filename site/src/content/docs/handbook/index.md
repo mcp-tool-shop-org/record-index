@@ -53,7 +53,7 @@ and it is the second consumer.
 | Interpreters in CI | 3.11 and 3.13 (`ruff`, strict `mypy`, `pytest -W error`) |
 | Runtime dependencies | 0 — `sqlite3` + `re` + `json`, all stdlib |
 | Consumers | 2 — facet and armature |
-| Known defects | 5, reproduced and pinned in-tree as `xfail(strict=True)` |
+| Known defects | 0 active xfails — all 5 original strict-xfail defects resolved |
 
 `release.yml` publishes via OIDC Trusted Publishing on `v*` tag pushes and manual
 `workflow_dispatch`; nothing publishes on regular pushes.
@@ -78,8 +78,8 @@ the [known defects](/record-index/handbook/known-defects/) page are hard-coded v
   governs, declared-empty semantics, and what happens on an undeclared root.
 - [Verify and the certificate](/record-index/handbook/verify-and-certificate/) — the four
   legs, the pairing, the exit-code contract, and the `health()` states.
-- [Known defects](/record-index/handbook/known-defects/) — five pinned defects and three
-  pinned observations, quoted from the tests that hold them.
+- [Known defects](/record-index/handbook/known-defects/) — resolution record of the five
+  original strict-xfail defects plus three pinned-as-measured observations.
 
 The canonical copies live in the repo:
 [README](https://github.com/mcp-tool-shop-org/record-index/blob/main/README.md) ·

@@ -41,31 +41,45 @@
     "fileCounts": {
       "added": 0,
       "assigned": 0,
-      "changed": 26,
+      "changed": 20,
       "moved": 0,
-      "parts": 4,
+      "parts": 6,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
+        "kind": "door",
+        "sentence": "CI's pull request trigger no longer names `.github/workflows/**`, `CONTRIBUTING.md`, `atlas/**`, `codecov.yml`, `fuzz/**`, `pyproject.toml`, `record_index/**`, `tests/**` and `uv.lock`.",
+        "subjects": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "kind": "door",
+        "sentence": "pages now also starts on a pull request to main touching 2 paths.",
+        "subjects": [
+          ".github/workflows/pages.yml"
+        ]
+      },
+      {
         "kind": "counts",
-        "sentence": "Nothing structural changed since 2026-12-29; 26 files changed content.",
+        "sentence": "20 files changed content, across 6 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "d1ab6426b6e68124a08d527af100647126db8187",
-      "generatedAt": "2026-12-29T22:49:55.403Z"
+      "commit": "435213e3231c47e8aec752a7397bb232ac4e617d",
+      "generatedAt": "2027-01-02T02:32:11.456Z"
     },
-    "unchanged": true
+    "unchanged": false
   },
   "changesTogether": [],
   "changesTogetherNote": [
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "435213e3231c47e8aec752a7397bb232ac4e617d",
+  "commit": "1c69185e1f67c497cac5636e25c0f049483242dc",
   "defaultBranch": "main",
   "derived": "7 parts, mostly Python (28 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.",
   "doors": [
@@ -108,7 +122,7 @@
       ],
       "stages": [],
       "triggers": [
-        "on a pull request touching 9 paths",
+        "on a pull request",
         "on a push touching 9 paths",
         "or by hand"
       ],
@@ -184,10 +198,11 @@
       "runsCount": 2,
       "runsMore": 0,
       "sends": [
-        "deploys the site"
+        "deploys the site on a push to main or by hand"
       ],
       "stages": [],
       "triggers": [
+        "on a pull request to main touching 2 paths",
         "on a push to main touching 2 paths",
         "or by hand"
       ]
@@ -264,12 +279,12 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2027-01-02T02:32:11.456Z",
+  "generatedAt": "2027-01-02T06:17:10.147Z",
   "limits": [
     "1 import could not be resolved: `tests/test_packaging.py` imports a path built at run time.",
     "3 writes and 2 reads use paths built at run time and are not named here.",
     "4 writes go to places this repository does not track, so they are not listed as generated.",
-    "5 writes and 4 reads go to a path their caller passes, not to this repository.",
+    "5 writes and 5 reads go to a path their caller passes, not to this repository.",
     "Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions."
   ],
   "mainDoor": ".github/workflows/ci.yml",

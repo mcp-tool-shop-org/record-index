@@ -162,6 +162,11 @@ def test_the_corpus_id_is_order_independent_and_moves_when_a_file_moves(alpha):
 
 
 def test_the_corpus_manifest_covers_every_markdown_file_the_index_reads(alpha):
-    m = CERT.corpus_manifest(alpha.record())
-    assert set(m) == set(alpha.record().record_markdown())
+    rec = alpha.record()
+    m = CERT.corpus_manifest(rec)
+    expected = set(rec.record_markdown()) | {
+        rel for rel in rec.conv.profile_files if rec.exists(rel)
+    }
+    assert set(m) == expected
     assert "CLAUDE.md" in m and "docs/experiments/E01-ruling.md" in m
+    assert "profiles/character.json" in m

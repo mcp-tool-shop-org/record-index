@@ -31,7 +31,7 @@ from contextlib import contextmanager
 from typing import Any, Iterable, Iterator, NotRequired, Sequence, TypedDict
 
 from . import text as T
-from .conventions import Conventions, contain_path
+from .conventions import Conventions, ConventionsError, contain_path
 from .mechanism import DEFAULT, Mechanism
 from .vocab import (
     PROBE_ARTIFACT,
@@ -209,28 +209,55 @@ class Record:
         ]
         self._sources: dict[str, str] | None = None
         self._raw_sources: dict[str, bytes] | None = None
+        self._real_root: str | None = None
+        self._contained_paths: dict[str, str] | None = None
+        self._record_markdown_cache: list[str] | None = None
+        self._experiment_dir_cache: list[str] | None = None
 
     # -- reading ------------------------------------------------------------
 
+    def _get_real_root(self) -> str:
+        if self._real_root is None:
+            self._real_root = os.path.realpath(self.root)
+        return self._real_root
+
     def path(self, rel: str) -> str:
-        return contain_path(self.root, rel, preserve_join=True)
+        if self._contained_paths is not None:
+            cached = self._contained_paths.get(rel)
+            if cached is not None:
+                return cached
+        resolved = contain_path(
+            self.root,
+            rel,
+            preserve_join=True,
+            real_root=self._get_real_root(),
+        )
+        if self._contained_paths is not None:
+            self._contained_paths[rel] = resolved
+        return resolved
 
     def exists(self, rel: str) -> bool:
         return os.path.exists(self.path(rel))
 
     @contextmanager
     def snapshot_reads(self) -> Iterator[None]:
-        """Share text and raw bytes across parsers, never across determinism builds."""
+        """Share text, raw bytes, and contained paths across parsers, never across builds."""
         if self._sources is not None:
             yield
             return
         self._sources = {}
         self._raw_sources = {}
+        self._contained_paths = {}
+        self._record_markdown_cache = None
+        self._experiment_dir_cache = None
         try:
             yield
         finally:
             self._sources = None
             self._raw_sources = None
+            self._contained_paths = None
+            self._record_markdown_cache = None
+            self._experiment_dir_cache = None
 
     def read_bytes(self, rel: str) -> bytes:
         if self._raw_sources is not None and rel in self._raw_sources:
@@ -271,6 +298,8 @@ class Record:
     # -- discovery ----------------------------------------------------------
 
     def _experiment_dir_files(self) -> list[str]:
+        if self._experiment_dir_cache is not None:
+            return list(self._experiment_dir_cache)
         d = self.path(self.conv.experiments_dir)
         if not os.path.isdir(d):
             self.corpus_findings.append(
@@ -278,12 +307,21 @@ class Record:
                  self.conv.experiments_dir))
             return []
         entries = sorted(os.listdir(d))
+        real_root = self._get_real_root()
         for fn in entries:
-            contain_path(
-                self.root,
-                self.conv.experiments_dir + "/" + fn,
-                field="corpora.experiments_dir",
-            )
+            rel = self.conv.experiments_dir + "/" + fn
+            full = os.path.join(d, fn)
+            if os.path.islink(full):
+                contain_path(
+                    self.root,
+                    rel,
+                    field="corpora.experiments_dir",
+                    real_root=real_root,
+                )
+            elif self._contained_paths is not None:
+                self._contained_paths[rel] = full
+        if self._sources is not None:
+            self._experiment_dir_cache = list(entries)
         return entries
 
     def ruling_documents(self) -> list[tuple[str, str | None, str]]:
@@ -345,23 +383,29 @@ class Record:
 
     def _walk_markdown(self, base: str, field: str) -> list[str]:
         out: list[str] = []
+        real_root = self._get_real_root()
         for dirpath, dirnames, filenames in os.walk(base):
             dirnames.sort()
             for dn in dirnames:
                 dp = os.path.join(dirpath, dn)
                 if os.path.islink(dp):
                     drel = os.path.relpath(dp, self.root).replace("\\", "/")
-                    contain_path(self.root, drel, field=field)
+                    contain_path(self.root, drel, field=field, real_root=real_root)
             for fn in sorted(filenames):
                 if fn.endswith(".md"):
                     p = os.path.join(dirpath, fn)
                     rel = os.path.relpath(p, self.root).replace("\\", "/")
-                    contain_path(self.root, rel, field=field)
+                    if os.path.islink(p):
+                        contain_path(self.root, rel, field=field, real_root=real_root)
+                    elif self._contained_paths is not None:
+                        self._contained_paths[rel] = p
                     out.append(rel)
         return out
 
     def record_markdown(self) -> list[str]:
         """Every markdown file of the record, by a sorted walk."""
+        if self._record_markdown_cache is not None:
+            return list(self._record_markdown_cache)
         out: list[str] = []
         for rel in self.conv.record_top_files:
             if self.exists(rel):
@@ -376,7 +420,10 @@ class Record:
                     ("declared-but-absent", "corpora.record_roots", root))
                 continue
             out.extend(self._walk_markdown(base, "corpora.record_roots"))
-        return sorted(set(out))
+        result = sorted(set(out))
+        if self._sources is not None:
+            self._record_markdown_cache = list(result)
+        return result
 
     def sweep_markdown(self) -> list[str]:
         """Every markdown file the claims sweep reads. A superset of the above."""
@@ -947,10 +994,21 @@ class Record:
             raw = self.read(rel)
             try:
                 prof: Any = json.loads(raw)
-            except ValueError:
-                continue
+            except ValueError as exc:
+                self.corpus_findings.append(
+                    ("malformed-profile", "corpora.profile_files", rel))
+                raise ConventionsError(
+                    "profile file %s is not readable JSON: %s" % (rel, exc),
+                    hint="fix the JSON syntax error in %s" % rel,
+                ) from exc
             if not isinstance(prof, dict):
-                continue
+                self.corpus_findings.append(
+                    ("malformed-profile", "corpora.profile_files", rel))
+                raise ConventionsError(
+                    "profile file %s must be a JSON object; got %s"
+                    % (rel, type(prof).__name__),
+                    hint="replace the root JSON value in %s with a JSON object" % rel,
+                )
             subject = str(prof.get("name") or os.path.basename(rel))
             lines = raw.split("\n")
             key_lines: dict[str, int] = {}
