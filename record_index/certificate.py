@@ -85,7 +85,11 @@ def _digest(path: str) -> str:
 
 
 def corpus_manifest(rec: Record) -> dict[str, str]:
-    """path -> sha256 for every markdown file the index reads.
+    """path -> sha256 for every source file the index reads.
+
+    Includes both the markdown corpus and declared profile JSON files so
+    editing, corrupting, or deleting a profile registry marks the certificate
+    STALE rather than silently serving outdated decision rows.
 
     The manifest is what makes staleness measurable rather than guessed: the
     corpus digest at build time is compared with the corpus now, and what MOVED
@@ -93,10 +97,12 @@ def corpus_manifest(rec: Record) -> dict[str, str]:
     ignore.
     """
     out: dict[str, str] = {}
-    for rel in rec.record_markdown():
-        if rec.exists(rel):
-            raw = rec.read_bytes(rel)
-            out[rel] = hashlib.sha256(raw).hexdigest()
+    with rec.snapshot_reads():
+        files = sorted(set(rec.record_markdown()) | set(rec.conv.profile_files))
+        for rel in files:
+            if rec.exists(rel):
+                raw = rec.read_bytes(rel)
+                out[rel] = hashlib.sha256(raw).hexdigest()
     return out
 
 

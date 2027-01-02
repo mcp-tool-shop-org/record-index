@@ -83,9 +83,8 @@ Printed after leg 4, labelled REPORT ONLY, and they **fail nothing**:
   ignore. The block closes with the mechanism's calibration note, so a quoted number carries
   its provenance.
 
-⚑ **These two sections currently report exactly double the corpus's counts.** It is measured,
-pinned, and does not touch any gating leg — see [known
-defects](/record-index/handbook/known-defects/).
+Leg 1 runs its second determinism build on a fresh `Record`, so both `REPORT ONLY` sections
+report exact single-build corpus counts rather than accumulating across builds.
 
 ## The transcript is a contract
 
@@ -130,7 +129,7 @@ The certificate is JSON written to `<db_path>.cert.json`, carrying:
 | `state` | `PASSED` or `FAILED` |
 | `verify_exit_code` | The verify's own code, **persisted** — so a caller reads a field rather than a shell's `$?` that nobody kept |
 | `db.bytes`, `db.sha256` | The identity of the artifact this certificate describes |
-| `corpus.files`, `corpus.id`, `corpus.manifest` | Per-file sha256 of every markdown file the index reads, plus one order-independent digest over the whole manifest |
+| `corpus.files`, `corpus.id`, `corpus.manifest` | Per-file sha256 of every markdown file and declared profile JSON file (`corpora.profile_files`) the index reads, plus one order-independent digest over the whole manifest |
 | `transcript` | The verify transcript, line by line |
 | `verified_utc`, `repo`, `verb`, `written_by` | Provenance |
 

@@ -192,7 +192,10 @@ def _fuzz_record_parsing(payload: bytes) -> None:
         except AssertionError as exc:
             if "ANDON:" not in str(exc):
                 raise
-        _ = rec.parse_decisions()
+        try:
+            _ = rec.parse_decisions()
+        except ConventionsError:
+            pass
         _ = rec.parse_artifacts(rulings)
         _ = rec.parse_phenomena(rulings)
         _ = rec.parse_prose({r["file"] for r in rulings})

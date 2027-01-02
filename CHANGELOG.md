@@ -145,6 +145,7 @@ with a number attached. None affects the two current consumers.
   the entry point belongs to the consumer and this package supplies the contract it runs
   under.
 
+[0.1.3]: https://github.com/mcp-tool-shop-org/record-index/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/mcp-tool-shop-org/record-index/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/mcp-tool-shop-org/record-index/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/mcp-tool-shop-org/record-index/releases/tag/v0.1.0

@@ -397,3 +397,64 @@ def test_concurrent_build_and_certify_produces_valid_transcripts(staged, tmp_pat
         assert doc["state"] == "PASSED"
         non_empty = [ln for ln in doc["transcript"] if ln.strip()]
         assert non_empty[-1] == "VERIFY PASSED - all four legs"
+
+
+def test_editing_corrupting_or_deleting_profile_json_marks_certificate_stale(staged):
+    """Profile JSON files feed the decisions table, so editing, corrupting, or
+    deleting a declared profile file must mark health() STALE naming it."""
+    root, b, db = staged("alpha")
+    doc = CERT.build_and_certify(b, db)
+    assert "profiles/character.json" in doc["corpus"]["manifest"]
+    assert CERT.health(b, db)["state"] == "SERVING"
+
+    prof_path = os.path.join(root, "profiles", "character.json")
+    with open(prof_path, "rb") as fh:
+        orig_bytes = fh.read()
+    orig = orig_bytes.decode("utf-8")
+
+    # 1. Valid edit to profile JSON
+    edited = orig.replace("E01 Ruling 1", "E01 Ruling 2")
+    with io.open(prof_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(edited)
+    h_edit = CERT.health(b, db)
+    assert h_edit["state"] == "STALE"
+    assert h_edit["serving"] is True
+    assert "profiles/character.json" in h_edit["moved"]
+
+    # 2. Corrupt JSON
+    with io.open(prof_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("{corrupt json")
+    h_corrupt = CERT.health(b, db)
+    assert h_corrupt["state"] == "STALE"
+    assert "profiles/character.json" in h_corrupt["moved"]
+
+    # 3. Deleted profile JSON
+    os.remove(prof_path)
+    h_deleted = CERT.health(b, db)
+    assert h_deleted["state"] == "STALE"
+    assert "profiles/character.json" in h_deleted["moved"]
+
+    # 4. Restored bytes return to SERVING
+    with open(prof_path, "wb") as fh:
+        fh.write(orig_bytes)
+    assert CERT.health(b, db)["state"] == "SERVING"
+
+
+def test_health_uses_cached_path_containment(staged, monkeypatch):
+    """health() wraps corpus_manifest in snapshot_reads() and avoids redundant
+    os.path.realpath syscalls per file."""
+    root, b, db = staged("alpha")
+    CERT.build_and_certify(b, db)
+
+    calls = 0
+    orig_realpath = os.path.realpath
+
+    def counting_realpath(p):
+        nonlocal calls
+        calls += 1
+        return orig_realpath(p)
+
+    monkeypatch.setattr(os.path, "realpath", counting_realpath)
+    assert CERT.health(b, db)["state"] == "SERVING"
+    # Before caching, realpath ran 2x per file across walk + exists + read (~40+ calls).
+    assert calls <= 8, "expected cached containment during health(); got %d realpath calls" % calls

@@ -1,20 +1,22 @@
 # record-index: how it works
 
-Mapped at 2027-01-02 from commit 435213e by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit 1c69185 by Atlas 1.28.0.
 
 ## What this is
 
 7 parts, mostly Python (28 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
 
-## What changed since 2026-12-29 (d1ab642)
+## What changed since 2027-01-02 (435213e)
 
-Nothing structural changed since 2026-12-29; 26 files changed content.
+- CI's pull request trigger no longer names `.github/workflows/**`, `CONTRIBUTING.md`, `atlas/**`, `codecov.yml`, `fuzz/**`, `pyproject.toml`, `record_index/**`, `tests/**` and `uv.lock`.
+- pages now also starts on a pull request to main touching 2 paths.
+- 20 files changed content, across 6 parts.
 
 ## What comes in
 
-1. **CI.** On a pull request touching 9 paths; on a push touching 9 paths; or by hand. Runs tests/; checks record_index/ and fuzz/.
+1. **CI.** On a pull request; on a push touching 9 paths; or by hand. Runs tests/; checks record_index/ and fuzz/.
 2. **Release.** When a tag matching `v*` is pushed; or by hand. Runs record_index/__init__.py and tests/; checks record_index/ and fuzz/.
-3. **pages.** On a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
+3. **pages.** On a pull request to main touching 2 paths; on a push to main touching 2 paths; or by hand. Runs site/astro.config.mjs and site/src/.
 4. **OpenSSF Scorecard.** On a `branch_protection_rule` event; on a schedule (`7 17 * * 5`), Friday at 17:07 UTC; or by hand. Runs no file this map can see.
 5. **record_index** (the package people import). Loads record_index/__init__.py.
 
@@ -32,7 +34,7 @@ CI writes only to docs/experiments/ and docs/profile.json, which are not tracked
 
 **Release** runs record_index/__init__.py and tests/, checks record_index/ and fuzz/, writes to docs/experiments/ and docs/profile.json, which are not tracked, publishes to PyPI, creates a GitHub release, and uploads release-assets/* and files named at run time to the release.
 
-**pages** runs site/astro.config.mjs and site/src/, and deploys the site.
+**pages** runs site/astro.config.mjs and site/src/, and deploys the site on a push to main or by hand.
 
 **OpenSSF Scorecard** runs no file this map can see and uploads a SARIF report to code scanning.
 
@@ -81,7 +83,7 @@ Read those in order to follow one import of record_index end to end. This path f
 - 1 import could not be resolved: `tests/test_packaging.py` imports a path built at run time.
 - 3 writes and 2 reads use paths built at run time and are not named here.
 - 4 writes go to places this repository does not track, so they are not listed as generated.
-- 5 writes and 4 reads go to a path their caller passes, not to this repository.
+- 5 writes and 5 reads go to a path their caller passes, not to this repository.
 - Statistics confidence is low: fewer than 30 qualifying commits in the window, and fewer than 25 source files reach 10 revisions.
 
 Regenerate with `npx --yes @dogfood-lab/atlas map`.

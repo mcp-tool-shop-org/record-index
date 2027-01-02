@@ -18,7 +18,7 @@ export const config: DefaultSiteConfig = {
     'MIT Licensed — built by <a href="https://github.com/mcp-tool-shop-org" style="color:var(--color-muted);text-decoration:underline">mcp-tool-shop-org</a>. Counters on this page are dated; the repo carries the live ones.',
 
   hero: {
-    badge: 'v0.1.3 on PyPI · 2 consumers · stdlib only · 5 known defects, pinned',
+    badge: 'v0.1.3 on PyPI · 2 consumers · stdlib only · 0 active xfails',
     headline: 'Query the record',
     headlineAccent: 'instead of reading it.',
     description:
@@ -84,12 +84,12 @@ export const config: DefaultSiteConfig = {
           'Fixture record-repos',
           '2 — alpha and beta, disagreeing on the markers, the corpus root, the word for a ruling, both arc rules, the verdict vocabulary, the header forms and the location of the declaration itself',
         ],
-        ['Declared conventions fields', '52 required; 21 of them may be declared empty, 31 may not'],
+        ['Declared conventions fields', '52 required; 25 of them may be declared empty, 27 may not'],
         [
           'Consumers',
           '2 — facet, whose ~2,462 in-tree lines became a declaration plus an adapter, and armature, whose own index seeded 15/15 with 47 rulings',
         ],
-        ['Known defects', '5, reproduced and pinned in-tree as strict-xfail tests rather than hidden'],
+        ['Known defects', '0 active xfail defects (all 5 originally pinned strict-xfail defects resolved)'],
       ],
     },
 
@@ -148,7 +148,7 @@ export const config: DefaultSiteConfig = {
         },
         {
           title: 'Staleness warns; it does not refuse',
-          desc: 'The certificate carries the index\'s size and digest and a per-file manifest of the corpus, so a certificate found beside a different index is detected rather than trusted. A corpus that has moved since the build reports STALE and keeps serving, because bounded staleness is the normal state of a fresh clone.',
+          desc: 'The certificate carries the index\'s size and digest and a per-file manifest of both markdown and declared profile JSON files, so a certificate found beside a different index is detected rather than trusted. A corpus that has moved since the build reports STALE and keeps serving, because bounded staleness is the normal state of a fresh clone.',
         },
       ],
     },
@@ -156,35 +156,35 @@ export const config: DefaultSiteConfig = {
     {
       kind: 'data-table',
       id: 'not-solved',
-      title: 'What is not solved',
+      title: 'Resolved defects & pinned observations',
       subtitle:
-        'Five defects, each reproduced and pinned in the suite as an xfail(strict=True) test — which means the day one is fixed, the suite fails until this page and that test are both updated. None affects the two current consumers. A page that only lists wins is not a status report.',
-      columns: ['Defect', 'Measured', 'Where'],
+        'All five defects originally pinned as strict-xfail tests in v0.1.0 have been resolved and converted into passing regression tests. Three measured-not-approved behaviours remain explicitly pinned in the handbook.',
+      columns: ['Original defect', 'Resolution', 'Where'],
       rows: [
         [
-          'verify() reports its diagnostic counts twice',
-          'On alpha, one build reports verdicts 4/3, artifact kinds 5/1, law paid_for_by 2/1, experiment status 2/1, phenomenon markers 1/2, ruling headers 6/0, 8 total unrecognised and 1 declaration finding. The transcript reports 8/6, 10/2, 4/2, 4/2, 2/4, 12/0, 16, and the same finding listed twice — exactly double, every row.',
-          'index.py — Binding.record() hands back a fresh Record per call precisely so counters do not accumulate, but verify() passes one Record to both of leg 1\'s builds. The accumulation is in the two REPORT-ONLY sections; every gating leg reads the database and is unaffected, and the run still exits 0.',
+          'verify() reported its diagnostic counts twice',
+          'Leg 1 now runs its second determinism build on a fresh Record so both REPORT-ONLY diagnostic sections match a single build\'s counts while all four gating legs remain green.',
+          'index.py — verify() leg 1.',
         ],
         [
-          'The claim-arc pattern assumes E-numbered arcs',
-          'On beta, whose arcs are A01 and A02, both declared-family sites land in the unparseable list with "no arc attributable on this line", the STALE count is 0, and the claim that one of its own documents is wrong by five is never made.',
-          'claims.py — ARC_RE is the module constant \\bE(\\d\\d)\\b, hard-coded from the repo this was extracted from, while every other arc-shaped value in the package is declared. measurements() carries the same assumption in CAST(substr(id,2) AS INTEGER).',
+          'The claim-arc pattern assumed E-numbered arcs',
+          'claims.py derives its word-bounded arc matcher from discovery.experiment_prefix and parses numeric experiment IDs via regex instead of assuming a single-letter E prefix.',
+          'claims.py — _arc_pattern_for() & measurements().',
         ],
         [
-          'The sub-ruling locator is not derived from the declared header form',
-          'With headers.sub_ruling declared as ^\\*\\*(\\d+)\\.([a-z])\\s+[—–-] and the document written **1.a — , the row\'s locator comes out **1a , which does not occur in that document. Verify leg 3 then reports dangling pointers produced by the tool rather than by the record.',
-          'parse.py — the locator is built as the literal \'**%s%s \' % (num, letter), the form of the repo this was extracted from. Same for sub_closure.',
+          'The sub-ruling locator ignored the declared header form',
+          'Sub-ruling and sub-closure rows now record the actual matched prefix from headers.sub_ruling / headers.sub_closure so verify leg 3 locates every row on non-default conventions.',
+          'parse.py — _parse_subs().',
         ],
         [
-          'Four fields refuse declared-emptiness',
-          'sweep.current_state_dirs, sweep.historical_dirs, headers.handoff and vocabularies.supersede_verbs are not in MAY_BE_EMPTY, so a repo whose honest answer is "none" cannot say so — the loader refuses []. Both fixture repos carry a directory they would otherwise not have, for exactly this reason.',
-          'conventions.py — the file\'s own law is that declaring a corpus empty is a statement where omitting the key is not, and MAY_BE_EMPTY grants that to 21 fields. These four are outside it.',
+          'Four fields refused declared-emptiness',
+          'sweep.current_state_dirs, sweep.historical_dirs, headers.handoff, and vocabularies.supersede_verbs are now in MAY_BE_EMPTY (25 of 52 fields).',
+          'conventions.py — MAY_BE_EMPTY.',
         ],
         [
-          'A rootless Binding on a db verb exits 2, not 4',
-          'Constructing a Binding with root=None and invoking a db verb with no --db and no $DB_ENV raises TypeError in Binding.db_default(), exiting RUNTIME_ERROR (2) where the exit-code contract promises REFUSED (4).',
-          '__init__.py / cli.py — pinned strict-xfail in tests/test_cli.py.',
+          'A rootless Binding on a db verb exited 2, not 4',
+          'Binding.db_default() raises RootNotFound when root is None, exiting REFUSED (4) with the documented --db / env-var hint.',
+          '__init__.py — Binding.db_default().',
         ],
       ],
     },

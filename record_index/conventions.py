@@ -217,22 +217,23 @@ def contain_path(
     field: str = "path",
     allow_dot: bool = True,
     preserve_join: bool = False,
+    real_root: str | None = None,
 ) -> str:
     """Resolve `rel` under `root` and refuse any lexical or symlink escape."""
     validate_rel_path(rel, field, allow_dot=allow_dot)
-    real_root = os.path.realpath(root)
+    resolved_root = os.path.realpath(root) if real_root is None else real_root
     joined = os.path.join(root, rel.replace("/", os.sep))
     real_target = os.path.realpath(joined)
     try:
-        common = os.path.commonpath([real_root, real_target])
+        common = os.path.commonpath([resolved_root, real_target])
     except ValueError as exc:
         raise ConventionsError(
-            "%s %r escapes record root %s" % (field, rel, real_root),
+            "%s %r escapes record root %s" % (field, rel, resolved_root),
             hint="keep all declared paths and symlinks inside the record root",
         ) from exc
-    if common != real_root:
+    if common != resolved_root:
         raise ConventionsError(
-            "%s %r resolves outside record root %s" % (field, rel, real_root),
+            "%s %r resolves outside record root %s" % (field, rel, resolved_root),
             hint="keep all declared paths and symlinks inside the record root",
         )
     return joined if preserve_join else real_target

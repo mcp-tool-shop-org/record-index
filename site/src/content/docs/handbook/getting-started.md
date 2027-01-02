@@ -96,8 +96,16 @@ if __name__ == "__main__":
 
 `bind(__file__)` takes the adapter's own path, so a source checkout resolves exactly as it
 always did: the adapter lives at `<root>/tools/<name>.py`, and its parent's parent is the
-root. `bind` also accepts `conventions_rel`, `root`, `name`, `db_rel` and `db_env` when your
-layout differs.
+root. `bind` also accepts optional parameters with explicit fallback defaults when no corpus
+is bound:
+
+| Parameter | Default | Role |
+|---|---|---|
+| `conventions_rel` | `"docs/index/conventions.json"` | Relative path from the record root to the repo's conventions declaration |
+| `name` | `"record"` | Command-surface fallback name when unbound |
+| `db_rel` | `""` | Command-surface fallback relative index path when unbound |
+| `db_env` | `"RECORD_INDEX_DB"` | Environment variable selector for `--db` precedence when unbound (also `cli.run_contract`'s default `db_env`) |
+| fallback `RECORD_MARKERS` | `("CLAUDE.md", "docs/experiments")` | Two-marker contract used before a conventions file is loaded |
 
 `exports()` returns the module-level names your adapter re-exports — the exit codes, the
 declared patterns, the parse verbs, the generic text mechanism. They are **named

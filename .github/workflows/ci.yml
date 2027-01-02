@@ -1,7 +1,7 @@
 name: CI
 
-# PATHS-GATED, never "all pushes". The workflow file itself is in the filter so
-# a change to CI is tested by CI; workflow_dispatch is the manual fallback.
+# Push runs are paths-gated; pull_request runs are unfiltered so docs-only PRs
+# always report status checks and never deadlock when checks are required.
 on:
   push:
     paths:
@@ -16,17 +16,6 @@ on:
       # Codecov reads its status and comment settings from this file.
       - "codecov.yml"
   pull_request:
-    paths:
-      - "pyproject.toml"
-      - "uv.lock"
-      - "record_index/**"
-      - "tests/**"
-      - "fuzz/**"
-      - ".github/workflows/**"
-      - "atlas/**"
-      - "CONTRIBUTING.md"
-      # Codecov reads its status and comment settings from this file.
-      - "codecov.yml"
   workflow_dispatch:
 
 permissions:

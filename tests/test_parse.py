@@ -774,3 +774,85 @@ def test_parse_decisions_reads_profile_once_and_preserves_line_numbers(
     assert sum(reads.values()) == 1
     assert rows[("_still_suspended", "alpha_key")]["line"] > 0
     assert rows[("render", "views")]["line"] > 0
+
+
+def test_parse_decisions_refuses_corrupt_json_and_records_finding(
+        alpha, copy_fixture, tmp_path):
+    """Corrupt profile JSON must refuse cleanly instead of silently wiping
+    decisions while build/certificate report success."""
+    from record_index.conventions import ConventionsError
+
+    root = copy_fixture("alpha")
+    prof_path = os.path.join(root, "profiles", "character.json")
+    with io.open(prof_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write("{ not valid json")
+
+    rec = Record(root, alpha.conv)
+    with pytest.raises(ConventionsError) as exc:
+        rec.parse_decisions()
+    assert "profiles/character.json" in str(exc.value)
+    assert "not readable JSON" in str(exc.value)
+    assert exc.value.hint and "JSON syntax" in exc.value.hint
+    assert ("malformed-profile", "corpora.profile_files",
+            "profiles/character.json") in rec.corpus_findings
+
+    db = tmp_path / "refused.db"
+    with pytest.raises(ConventionsError):
+        I.build(Record(root, alpha.conv), str(db), quiet=True)
+    assert not db.exists()
+
+
+@pytest.mark.parametrize("payload,expected_type", [
+    ("[]", "list"),
+    ("42", "int"),
+    ('"hello"', "str"),
+    ("null", "NoneType"),
+])
+def test_parse_decisions_refuses_non_object_json_root(
+        alpha, copy_fixture, payload, expected_type):
+    from record_index.conventions import ConventionsError
+
+    root = copy_fixture("alpha")
+    prof_path = os.path.join(root, "profiles", "character.json")
+    with io.open(prof_path, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(payload)
+
+    rec = Record(root, alpha.conv)
+    with pytest.raises(ConventionsError) as exc:
+        rec.parse_decisions()
+    assert "must be a JSON object" in str(exc.value)
+    assert expected_type in str(exc.value)
+    assert ("malformed-profile", "corpora.profile_files",
+            "profiles/character.json") in rec.corpus_findings
+
+
+def test_snapshot_reads_caches_path_containment_and_blocks_experiment_symlink_escape(
+        alpha, copy_fixture, tmp_path, monkeypatch):
+    """snapshot_reads() caches path containment and directory listings within a
+    build while still blocking symlink escapes in experiments_dir."""
+    from record_index.conventions import ConventionsError
+
+    root = copy_fixture("alpha")
+    calls = 0
+    orig_realpath = os.path.realpath
+
+    def counting_realpath(p):
+        nonlocal calls
+        calls += 1
+        return orig_realpath(p)
+
+    monkeypatch.setattr(os.path, "realpath", counting_realpath)
+    rec = Record(root, alpha.conv)
+    I.build(rec, str(tmp_path / "cached.db"), quiet=True)
+    assert calls <= 12, "expected cached containment during build(); got %d realpath calls" % calls
+
+    monkeypatch.setattr(os.path, "realpath", orig_realpath)
+    outside = tmp_path / "outside.md"
+    outside.write_text("# secret\n", encoding="utf-8")
+    link = os.path.join(root, "docs", "experiments", "E99-escape.md")
+    try:
+        os.symlink(str(outside), link)
+    except OSError:
+        pytest.skip("symlinks not permitted in this environment")
+    with pytest.raises(ConventionsError):
+        Record(root, alpha.conv).ruling_documents()
