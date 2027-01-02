@@ -39,38 +39,32 @@
   ],
   "changes": {
     "fileCounts": {
-      "added": 0,
+      "added": 1,
       "assigned": 0,
-      "changed": 20,
+      "changed": 2,
       "moved": 0,
-      "parts": 6,
+      "parts": 2,
       "removed": 0,
       "unassigned": 0
     },
     "items": [
       {
-        "kind": "door",
-        "sentence": "CI's pull request trigger no longer names `.github/workflows/**`, `CONTRIBUTING.md`, `atlas/**`, `codecov.yml`, `fuzz/**`, `pyproject.toml`, `record_index/**`, `tests/**` and `uv.lock`.",
+        "kind": "landing",
+        "sentence": "site/src/styles/starlight-custom.css is now read by tests/test_site_a11y.py.",
         "subjects": [
-          ".github/workflows/ci.yml"
-        ]
-      },
-      {
-        "kind": "door",
-        "sentence": "pages now also starts on a pull request to main touching 2 paths.",
-        "subjects": [
-          ".github/workflows/pages.yml"
+          "site/src/styles/starlight-custom.css",
+          "tests/test_site_a11y.py"
         ]
       },
       {
         "kind": "counts",
-        "sentence": "20 files changed content, across 6 parts.",
+        "sentence": "1 file added and 2 changed content, across 2 parts.",
         "subjects": []
       }
     ],
     "since": {
-      "commit": "435213e3231c47e8aec752a7397bb232ac4e617d",
-      "generatedAt": "2027-01-02T02:32:11.456Z"
+      "commit": "1c69185e1f67c497cac5636e25c0f049483242dc",
+      "generatedAt": "2027-01-02T06:17:10.147Z"
     },
     "unchanged": false
   },
@@ -79,9 +73,9 @@
     "Window: 180 days; a pair counts from 3 shared commits, since the window holds fewer than 30 qualifying commits."
   ],
   "changesTogetherWithTests": 0,
-  "commit": "1c69185e1f67c497cac5636e25c0f049483242dc",
+  "commit": "b4497c031bd79a792b369c99a7f38760cddbc8c2",
   "defaultBranch": "main",
-  "derived": "7 parts, mostly Python (28 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.",
+  "derived": "7 parts, mostly Python (29 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.",
   "doors": [
     {
       "checks": [
@@ -109,7 +103,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 17
+          "files": 18
         }
       ],
       "runs": [
@@ -154,7 +148,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 17
+          "files": 18
         }
       ],
       "runs": [
@@ -279,7 +273,7 @@
   ],
   "engine": "1.28.0",
   "generated": [],
-  "generatedAt": "2027-01-02T06:17:10.147Z",
+  "generatedAt": "2027-01-02T10:09:20.468Z",
   "limits": [
     "1 import could not be resolved: `tests/test_packaging.py` imports a path built at run time.",
     "3 writes and 2 reads use paths built at run time and are not named here.",
@@ -309,7 +303,7 @@
   "startReason": "This path follows record_index (the package people import) from its entry, since CI runs only tests and checks.",
   "summary": null,
   "summaryFrom": null,
-  "testFiles": 38,
+  "testFiles": 39,
   "testedBy": {
     "record_index": 17
   },

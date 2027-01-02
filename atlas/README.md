@@ -1,16 +1,15 @@
 # record-index: how it works
 
-Mapped at 2027-01-02 from commit 1c69185 by Atlas 1.28.0.
+Mapped at 2027-01-02 from commit b4497c0 by Atlas 1.28.0.
 
 ## What this is
 
-7 parts, mostly Python (28 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
+7 parts, mostly Python (29 files), Astro (3), CSS (2), JavaScript (2) and TypeScript (2). Work enters through 5 doors; CI and Release each reach 3 parts, and CI is followed because a pull request goes through it. It publishes to PyPI. It deploys a site to GitHub Pages. People import record_index.
 
-## What changed since 2027-01-02 (435213e)
+## What changed since 2027-01-02 (1c69185)
 
-- CI's pull request trigger no longer names `.github/workflows/**`, `CONTRIBUTING.md`, `atlas/**`, `codecov.yml`, `fuzz/**`, `pyproject.toml`, `record_index/**`, `tests/**` and `uv.lock`.
-- pages now also starts on a pull request to main touching 2 paths.
-- 20 files changed content, across 6 parts.
+- site/src/styles/starlight-custom.css is now read by tests/test_site_a11y.py.
+- 1 file added and 2 changed content, across 2 parts.
 
 ## What comes in
 

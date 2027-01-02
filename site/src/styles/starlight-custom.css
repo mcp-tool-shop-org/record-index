@@ -16,6 +16,7 @@
   --sl-color-white: #fafafa;
   --sl-color-text: #e4e4e7;
   --sl-color-text-accent: #ddd6fe;
+  --ec-focusBrd: #ddd6fe;
 }
 
 :root[data-theme="light"] {
@@ -23,6 +24,23 @@
   --sl-color-accent: #5b21b6;
   --sl-color-accent-high: #4c1d95;
   --sl-color-text-accent: #5b21b6;
+  --ec-focusBrd: #5b21b6;
+}
+
+/* WCAG 2.2 SC 1.4.11 & SC 2.4.7: >= 3.0:1 focus ring on Expressive Code blocks */
+html:root:not([data-theme="light"]) .expressive-code:not([data-theme="light"]),
+html:root .expressive-code[data-theme="dark"] {
+  --ec-focusBrd: #ddd6fe;
+}
+
+html:root[data-theme="light"] .expressive-code:not([data-theme="dark"]),
+html:root .expressive-code[data-theme="light"] {
+  --ec-focusBrd: #5b21b6;
+}
+
+.expressive-code pre:focus-visible {
+  outline: 3px solid var(--ec-focusBrd);
+  outline-offset: -3px;
 }
 
 /* WCAG 2.2 SC 1.4.11 Non-text Contrast (>= 3.0:1) on light-mode search controls */
