@@ -85,3 +85,44 @@ def test_the_title_weight_outranks_the_body_weight():
     surface and bodies are context, and a build where these were equal would
     silently change what every seeded question returns."""
     assert DEFAULT.BM25_TITLE_WEIGHT > DEFAULT.BM25_BODY_WEIGHT
+
+
+def test_one_line_limit_override_truncates_parsed_holdings_and_laws(alpha):
+    """Overriding ONE_LINE_LIMIT on Mechanism must take effect in parsers."""
+    from record_index.parse import Record
+
+    rec = Record(alpha.root, alpha.conv, Mechanism(ONE_LINE_LIMIT=24))
+    rulings = rec.parse_rulings()
+    laws = rec.parse_laws()
+    assert rulings and all(len(r["holding"]) <= 24 for r in rulings)
+    assert laws and all(len(row["statement"]) <= 24 for row in laws)
+    assert any(r["holding"].endswith("…") for r in rulings)
+
+
+def test_stale_names_override_caps_health_moved_list(copy_fixture, tmp_path):
+    """Overriding STALE_NAMES on Mechanism must cap certificate.health() moved."""
+    import io
+    import os
+
+    import record_index
+    from record_index import certificate as CERT
+
+    root = copy_fixture("alpha")
+    conv = record_index.conventions.load(
+        os.path.join(root, "docs", "index", "conventions.json")
+    )
+    b = record_index.Binding(root, conv, Mechanism(STALE_NAMES=2))
+    db = str(tmp_path / "stale.db")
+    CERT.build_and_certify(b, db)
+    for rel in ("CLAUDE.md", "OVERVIEW.md", "docs/handbook/index.md"):
+        with io.open(
+            os.path.join(root, rel.replace("/", os.sep)),
+            "a",
+            encoding="utf-8",
+            newline="\n",
+        ) as fh:
+            fh.write("\nmodified after certify\n")
+    h = CERT.health(b, db)
+    assert h["state"] == "STALE"
+    assert h["moved_total"] == 3
+    assert len(h["moved"]) == 2

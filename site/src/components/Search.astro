@@ -16,11 +16,35 @@ import DefaultSearch from '@astrojs/starlight/components/Search.astro';
 <script is:inline>
   (() => {
     const openBtn = document.querySelector('site-search button[data-open-modal]');
-    if (!openBtn) return;
-    const shortcut = openBtn.querySelector('kbd');
-    if (shortcut) {
-      shortcut.setAttribute('aria-hidden', 'true');
-      shortcut.remove();
+    if (openBtn) {
+      const shortcut = openBtn.querySelector('kbd');
+      if (shortcut) {
+        shortcut.setAttribute('aria-hidden', 'true');
+        shortcut.remove();
+      }
+    }
+
+    // WCAG 2.2 SC 4.1.3 Status Messages: announce Pagefind result counts & zero-result messages
+    const applyStatusAttributes = (root) => {
+      const messages = root.querySelectorAll('.pagefind-ui__message');
+      for (const msg of messages) {
+        if (msg.getAttribute('role') !== 'status') {
+          msg.setAttribute('role', 'status');
+        }
+        if (msg.getAttribute('aria-live') !== 'polite') {
+          msg.setAttribute('aria-live', 'polite');
+        }
+        if (msg.getAttribute('aria-atomic') !== 'true') {
+          msg.setAttribute('aria-atomic', 'true');
+        }
+      }
+    };
+
+    const searchRoot = document.getElementById('starlight__search');
+    if (searchRoot) {
+      applyStatusAttributes(searchRoot);
+      const observer = new MutationObserver(() => applyStatusAttributes(searchRoot));
+      observer.observe(searchRoot, { childList: true, subtree: true });
     }
   })();
 </script>

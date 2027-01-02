@@ -36,6 +36,32 @@
   --pagefind-ui-border: #71717a;
 }
 
+/* WCAG 2.2 SC 1.4.11 Non-text Contrast (>= 3.0:1) on dark-mode search controls */
+@media (min-width: 50rem) {
+  :root:not([data-theme="light"]) site-search button[data-open-modal] {
+    border-color: #a1a1aa;
+  }
+}
+
+:root:not([data-theme="light"]) #starlight__search {
+  --pagefind-ui-border: #a1a1aa;
+}
+
+:root:not([data-theme="light"]) #starlight__search .pagefind-ui__search-input {
+  border-color: #a1a1aa;
+}
+
+/* WCAG 2.2 SC 1.4.3 Contrast (Minimum >= 4.5:1) on search input placeholder */
+:root:not([data-theme="light"]) #starlight__search .pagefind-ui__search-input::placeholder {
+  color: #a1a1aa;
+  opacity: 1;
+}
+
+:root[data-theme="light"] #starlight__search .pagefind-ui__search-input::placeholder {
+  color: #52525b;
+  opacity: 1;
+}
+
 /* WCAG 2.2 AA (>= 4.5:1) contrast for linked inline code in light mode */
 :root[data-theme="light"] .sl-markdown-content a code:not(:where(.not-content *)),
 :root[data-theme="light"] a code {

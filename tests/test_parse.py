@@ -271,14 +271,72 @@ def test_a_ruling_never_supersedes_itself(alpha):
 
 
 def test_a_correction_naming_a_number_in_another_arc_is_not_linked(alpha):
-    """`by_key` is (arc, number), so a correction can only reach its own arc.
-    Cross-arc guessing is exactly the mis-attribution the conservative patterns
-    exist to avoid."""
+    """`by_key` is (arc, kind, number), so a correction can only reach its own
+    arc. Cross-arc guessing is exactly the mis-attribution the conservative
+    patterns exist to avoid."""
     rec = alpha.record()
     rows = rec.parse_rulings()
     rec.link_supersessions(rows)
-    by = {(r["arc"], r["number"]): r for r in rows}
-    assert by[("E02", "1")]["superseded_by"] is None
+    by = {(r["arc"], r["kind"], r["number"]): r for r in rows}
+    assert by[("E02", "ruling", "1")]["superseded_by"] is None
+
+
+def test_ruling_and_addendum_number_collision_does_not_corrupt_supersessions(alpha):
+    """In E01, Ruling 1 and Post-ingest addenda 1 share number '1' with
+    different kinds. Amendment 1 supersedes Ruling 1 and must NOT mark
+    Post-ingest addenda 1 as superseded."""
+    rec = alpha.record()
+    rows = rec.parse_rulings()
+    rec.link_supersessions(rows)
+    by = {(r["arc"], r["kind"], r["number"]): r for r in rows}
+    assert by[("E01", "amendment", "A1")]["supersedes"] == "1"
+    assert by[("E01", "ruling", "1")]["superseded_by"] == "A1"
+    assert by[("E01", "addendum", "1")]["superseded_by"] is None
+
+
+def test_cross_kind_supersession_between_same_numbered_addendum_and_ruling(
+        alpha, copy_fixture):
+    """An addendum numbered '1' that explicitly corrects Ruling 1 must link
+    across kinds even though both rows carry number '1'."""
+    root = copy_fixture("alpha")
+    p = os.path.join(root, "docs", "experiments", "E01-ruling.md")
+    with io.open(p, encoding="utf-8") as fh:
+        src = fh.read()
+    src = src.replace(
+        "Recorded after the ruling was written",
+        "Ruling 1 is CORRECTED by this addendum after the fold.",
+    )
+    with io.open(p, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(src)
+    rec = Record(root, alpha.conv)
+    rows = rec.parse_rulings()
+    rec.link_supersessions(rows)
+    by = {(r["arc"], r["kind"], r["number"]): r for r in rows}
+    assert by[("E01", "addendum", "1")]["supersedes"] == "1"
+    assert "1" in (by[("E01", "ruling", "1")]["superseded_by"] or "").split(",")
+    assert by[("E01", "addendum", "1")]["superseded_by"] is None
+
+
+def test_cross_kind_amendment_supersession_links_amendment_row(
+        alpha, copy_fixture):
+    """A ruling that withdraws Amendment 1 links to the amendment row (A1)
+    rather than colliding with Ruling 1."""
+    root = copy_fixture("alpha")
+    p = os.path.join(root, "docs", "experiments", "E01-ruling.md")
+    with io.open(p, encoding="utf-8") as fh:
+        src = fh.read()
+    src = src.replace(
+        "The silhouette does not survive the turn",
+        "Amendment 1 is WITHDRAWN here. The silhouette does not survive the turn",
+    )
+    with io.open(p, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(src)
+    rec = Record(root, alpha.conv)
+    rows = rec.parse_rulings()
+    rec.link_supersessions(rows)
+    by = {(r["arc"], r["kind"], r["number"]): r for r in rows}
+    assert by[("E01", "ruling", "2")]["supersedes"] == "A1"
+    assert by[("E01", "amendment", "A1")]["superseded_by"] == "2"
 
 
 # ---------------------------------------------------------------------------
@@ -649,16 +707,6 @@ def _relettered_copy(root, conv_doc, sub_pattern, old_new):
     return Record(root, Conventions(doc))
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "FINDING. `headers.sub_ruling` is a declared convention, but the locator a "
-    "sub-ruling row carries is built in parse.py as the literal "
-    "'**%s%s ' % (num, letter) — the alpha/facet form, hard-coded. A repo that "
-    "legally declares any other sub-ruling marker therefore gets rows whose "
-    "locator string does not occur in its own file, and verify leg 3 reports "
-    "them as dangling pointers produced by the tool rather than by the record. "
-    "Evidence: with headers.sub_ruling declared as '^\\\\*\\\\*(\\\\d+)\\\\.([a-z])\\\\s+[—–-]' "
-    "and the fixture written as '**1.a — ', the row's locator is '**1a ', which "
-    "is absent from the document. Same for sub_closure."))
 def test_a_declared_sub_ruling_marker_produces_a_findable_locator(
         alpha, alpha_conv, copy_fixture):
     root = copy_fixture("alpha")

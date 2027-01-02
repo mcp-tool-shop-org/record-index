@@ -490,8 +490,10 @@ class Record:
                 "parent": None,
                 "kind": kind,
                 "date": T.find_date(m.group(0)) or T.find_date("\n".join(body[:6])),
-                "holding": (T.one_line(T.strip_md(title))
-                            or T.one_line(T.strip_md(tail))),
+                "holding": (
+                    T.one_line(T.strip_md(title), self.mech.ONE_LINE_LIMIT)
+                    or T.one_line(T.strip_md(tail), self.mech.ONE_LINE_LIMIT)
+                ),
                 "body": T.strip_md(own),
                 "file": rel,
                 "anchor": anchor,
@@ -534,19 +536,26 @@ class Record:
             title, _rest = T.bold_lead_title(par)
             if title is None:
                 continue
+            matched_prefix = g.group(0).lstrip("*")
             if closure:
                 suffix = "-" + g.group(3)
                 number = num + letter + suffix
                 anchor = "Ruling %s%s%s" % (num, letter, suffix)
-                locator = "**%s%s%s" % (num, letter, suffix)
+                locator = g.group(0)
                 kind = "sub-%s-closure" % parent_kind
-                title = _SUB_CLOSURE_PREFIX_RE.sub("", title)
+                if title.startswith(matched_prefix):
+                    title = title[len(matched_prefix):].lstrip(" :")
+                else:
+                    title = _SUB_CLOSURE_PREFIX_RE.sub("", title)
             else:
                 number = num + letter
                 anchor = "Ruling %s%s" % (num, letter)
-                locator = "**%s%s " % (num, letter)
+                locator = g.group(0)
                 kind = "sub-" + parent_kind
-                title = _SUB_RULING_PREFIX_RE.sub("", title)
+                if title.startswith(matched_prefix):
+                    title = title[len(matched_prefix):].lstrip()
+                else:
+                    title = _SUB_RULING_PREFIX_RE.sub("", title)
             out.append({
                 "arc": arc,
                 "experiment": experiment,
@@ -555,7 +564,7 @@ class Record:
                 "kind": kind,
                 "date": (T.find_date(g.group(0)) or T.find_date(title)
                          or parent_date),
-                "holding": T.one_line(T.strip_md(title)),
+                "holding": T.one_line(T.strip_md(title), self.mech.ONE_LINE_LIMIT),
                 "body": T.strip_md("\n".join(par)),
                 "file": rel,
                 "anchor": anchor,
@@ -587,7 +596,7 @@ class Record:
                 "parent": None,
                 "kind": "amendment",
                 "date": T.find_date(author),
-                "holding": T.one_line(T.strip_md(title)),
+                "holding": T.one_line(T.strip_md(title), self.mech.ONE_LINE_LIMIT),
                 "body": T.strip_md("\n".join(body)),
                 "file": rel,
                 "anchor": "Amendment %s" % num,
@@ -636,32 +645,70 @@ class Record:
         A lower bound by construction: a record also corrects by narrative, which
         no pattern reads without guessing. The report states the coverage rather
         than implying completeness.
+
+        Keyed by `(arc, kind, number)` — matching the `rulings` primary key — so
+        ruling vs addendum number collisions never corrupt links and cross-kind
+        supersessions (e.g. an addendum superseding a same-numbered ruling) are
+        preserved.
         """
-        by_key: dict[tuple[str, str], RulingRow] = {}
-        supersedes_map: dict[tuple[str, str], list[str]] = {}
-        superseded_by_map: dict[tuple[str, str], list[str]] = {}
+        by_key: dict[tuple[str, str, str], RulingRow] = {}
+        supersedes_map: dict[tuple[str, str, str], list[str]] = {}
+        superseded_by_map: dict[tuple[str, str, str], list[str]] = {}
         for r in rulings:
-            key = (r["arc"], r["number"])
+            key = (r["arc"], r["kind"], r["number"])
             by_key[key] = r
             supersedes_map[key] = []
             superseded_by_map[key] = []
+
+        def resolve_target(
+            arc: str,
+            raw_num: str,
+            obj_hint: str | None = None,
+        ) -> tuple[str, str, str] | None:
+            candidates: list[tuple[str, str, str]] = []
+            if obj_hint == "Amendment" or raw_num.startswith("A"):
+                anum = raw_num if raw_num.startswith("A") else "A" + raw_num
+                candidates.append((arc, "amendment", anum))
+                candidates.append((arc, "amendment", raw_num))
+            elif raw_num[-1:].isalpha():
+                candidates.append((arc, "sub-ruling", raw_num))
+                candidates.append((arc, "sub-addendum", raw_num))
+            else:
+                candidates.append((arc, "ruling", raw_num))
+                candidates.append((arc, "addendum", raw_num))
+            for cand in candidates:
+                if cand in by_key:
+                    return cand
+            return None
+
         for r in rulings:
-            key = (r["arc"], r["number"])
-            hay = r["holding"] + " \n " + r["body"][:self.mech.SUPERSEDE_BODY_SCAN]
-            targets = (set(self.supersede_re.findall(hay))
-                       | set(self.supersede_title_re.findall(r["holding"])))
-            for t in sorted(targets):
-                if t == r["number"]:
+            key = (r["arc"], r["kind"], r["number"])
+            own_body = re.split(
+                r"(?:>\s*)*(?:###\s+)?Amendment\s+\d+\s*\(",
+                r["body"],
+                maxsplit=1,
+            )[0]
+            hay = r["holding"] + " \n " + own_body[:self.mech.SUPERSEDE_BODY_SCAN]
+            resolved: set[tuple[str, str, str]] = set()
+            for m in self.supersede_re.finditer(hay):
+                hint = "Amendment" if m.group(0).startswith("Amendment") else "Ruling"
+                tgt = resolve_target(r["arc"], m.group(1), obj_hint=hint)
+                if tgt is not None:
+                    resolved.add(tgt)
+            for raw_t in self.supersede_title_re.findall(r["holding"]):
+                tgt = resolve_target(r["arc"], raw_t)
+                if tgt is not None:
+                    resolved.add(tgt)
+            for tgt_key in sorted(resolved):
+                if tgt_key == key:
                     continue
-                tgt_key = (r["arc"], t)
-                if tgt_key not in by_key:
-                    continue
-                if t not in supersedes_map[key]:
-                    supersedes_map[key].append(t)
+                tgt_num = tgt_key[2]
+                if tgt_num not in supersedes_map[key]:
+                    supersedes_map[key].append(tgt_num)
                 if r["number"] not in superseded_by_map[tgt_key]:
                     superseded_by_map[tgt_key].append(r["number"])
         for r in rulings:
-            key = (r["arc"], r["number"])
+            key = (r["arc"], r["kind"], r["number"])
             r["supersedes"] = ",".join(sorted(supersedes_map[key])) or None
             r["superseded_by"] = ",".join(sorted(superseded_by_map[key])) or None
 
@@ -700,7 +747,7 @@ class Record:
                                 kind = "rule" if T.NUM_RULE.match(first) else "law"
                         if title is None or kind is None:
                             continue
-                        stmt = T.one_line(T.strip_md(title))
+                        stmt = T.one_line(T.strip_md(title), self.mech.ONE_LINE_LIMIT)
                         if len(stmt) < self.mech.MIN_LAW_STATEMENT:
                             continue
                         body = T.strip_md("\n".join(par))
@@ -811,9 +858,6 @@ class Record:
                     and self.conv.report_file_fragment in f):
                 r["report_file"] = rp
         return [rows[k] for k in sorted(rows)]
-
-    def _exp_row_re(self) -> re.Pattern[str]:
-        return _EXP_ROW_RE
 
     def _is_spec_file(self, filename: str) -> bool:
         """⚑ LIFTED from a function body. This was an inline alternation of one
