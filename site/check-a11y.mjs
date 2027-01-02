@@ -209,6 +209,24 @@ try {
         `placeholder=${phRatio.toFixed(2)}:1`,
       );
       await desktop.keyboard.press('Escape');
+
+      // 3e260f13: Expressive Code focus ring >= 3.0:1 in light mode (WCAG 2.2 SC 1.4.11 & 2.4.7)
+      const lightEc = await desktop.evaluate(() => {
+        const pre = document.querySelector('.expressive-code pre');
+        if (!pre) return null;
+        const container = pre.closest('.expressive-code') || pre;
+        const probe = document.createElement('span');
+        probe.style.color = 'var(--ec-focusBrd)';
+        container.append(probe);
+        const focusColor = getComputedStyle(probe).color;
+        probe.remove();
+        return { focusColor, preBg: getComputedStyle(pre).backgroundColor };
+      });
+      if (lightEc) {
+        const lightEcRatio = contrastRatio(parseRgb(lightEc.focusColor), parseRgb(lightEc.preBg));
+        assert.ok(lightEcRatio >= 3.0, `light expressive-code focus ring ${lightEcRatio.toFixed(2)} < 3.0`);
+        console.log(path, `1280px light expressive-code focus=${lightEcRatio.toFixed(2)}:1`);
+      }
     } else {
       console.log(path, '1280px search ok', `btn=${vsBtn.toFixed(2)}:1/${vsHdr.toFixed(2)}:1`);
     }
@@ -272,6 +290,25 @@ try {
     `input=${dInVsBg.toFixed(2)}:1/${dInVsDlg.toFixed(2)}:1`,
     `placeholder=${dPhRatio.toFixed(2)}:1`,
   );
+  await darkDesktop.keyboard.press('Escape');
+
+  // 3e260f13: Expressive Code focus ring >= 3.0:1 in dark mode (WCAG 2.2 SC 1.4.11 & 2.4.7)
+  const darkEc = await darkDesktop.evaluate(() => {
+    const pre = document.querySelector('.expressive-code pre');
+    if (!pre) return null;
+    const container = pre.closest('.expressive-code') || pre;
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--ec-focusBrd)';
+    container.append(probe);
+    const focusColor = getComputedStyle(probe).color;
+    probe.remove();
+    return { focusColor, preBg: getComputedStyle(pre).backgroundColor };
+  });
+  if (darkEc) {
+    const darkEcRatio = contrastRatio(parseRgb(darkEc.focusColor), parseRgb(darkEc.preBg));
+    assert.ok(darkEcRatio >= 3.0, `dark expressive-code focus ring ${darkEcRatio.toFixed(2)} < 3.0`);
+    console.log('handbook/', `1280px dark expressive-code focus=${darkEcRatio.toFixed(2)}:1`);
+  }
   await darkDesktop.close();
 } finally {
   await browser?.close();

@@ -986,7 +986,7 @@
           "path": "site/astro.config.mjs"
         },
         {
-          "hash": "85fd5af735e94093180eb920160465a9a1b0e801d521e8785537424f7a30931e",
+          "hash": "489114c9824c69b2f0c20eb06c47982481d6df3e9d4fb28e1f3bdf12626934fb",
           "importNames": [
             {
               "form": "import",
@@ -1280,7 +1280,7 @@
           "path": "site/src/styles/global.css"
         },
         {
-          "hash": "1ea46bc670ca9be8b2b5846f0a6764576abedb098608df28e01ab6be73537f4d",
+          "hash": "3412a214a90502bbb4b642f931752eaa7871be21cc24a284c42ca7158f5e1a6c",
           "path": "site/src/styles/starlight-custom.css"
         },
         {
@@ -1987,6 +1987,14 @@
         },
         {
           "exports": [
+            "test_expressive_code_focus_ring_contrast"
+          ],
+          "hash": "52edbfc4681bc0c1af5b72797e621072f410d0c49a267fe6895cbe8631a82866",
+          "path": "tests/test_site_a11y.py",
+          "pytestStyle": true
+        },
+        {
+          "exports": [
             "test_a_declared_verb_set_that_omits_a_verb_does_not_match_it",
             "test_a_paragraph_not_opening_in_bold_is_not_a_title",
             "test_a_run_of_bold_list_items_with_no_blank_lines_splits_into_items",
@@ -2261,7 +2269,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 17
+          "files": 18
         }
       ],
       "readers": [],
@@ -2302,7 +2310,7 @@
       "stages": [],
       "tests": [
         {
-          "files": 17,
+          "files": 18,
           "job": "test",
           "junit": true,
           "runner": "pytest",
@@ -2734,7 +2742,7 @@
         {
           "boundary": "tests",
           "depth": 0,
-          "files": 17
+          "files": 18
         }
       ],
       "readers": [],
@@ -2789,7 +2797,7 @@
       "stages": [],
       "tests": [
         {
-          "files": 17,
+          "files": 18,
           "job": "build",
           "runner": "pytest",
           "step": "Run strict test suite"
@@ -2968,8 +2976,8 @@
   ],
   "engine": "1.28.0",
   "generatedFrom": {
-    "commit": "1c69185e1f67c497cac5636e25c0f049483242dc",
-    "tracked": 92
+    "commit": "b4497c031bd79a792b369c99a7f38760cddbc8c2",
+    "tracked": 93
   },
   "landings": [
     {
@@ -3147,6 +3155,18 @@
     {
       "readers": [
         {
+          "by": "tests/test_site_a11y.py",
+          "call": "read_text",
+          "confidence": "ast",
+          "fromTests": true
+        }
+      ],
+      "target": "site/src/styles/starlight-custom.css",
+      "writers": []
+    },
+    {
+      "readers": [
+        {
           "by": "tests/conftest.py",
           "call": "literal",
           "confidence": "ast",
@@ -3258,6 +3278,6 @@
   "packagesPublished": [],
   "submodules": [],
   "symlinks": [],
-  "testFiles": 38,
+  "testFiles": 39,
   "unassigned": []
 }
